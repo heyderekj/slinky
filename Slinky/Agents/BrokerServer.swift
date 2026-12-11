@@ -17,6 +17,8 @@ struct Peer: Sendable {
     /// "Claude Code in Terminal", "Xcode", "Terminal", "You".
     var display: String {
         switch (agent, app) {
+        // Claude Code's own path can look like an app; "Claude Code in claude" says nothing new.
+        case let (agent?, app?) where Broker.agentProcesses[app.lowercased()] != nil || app.caseInsensitiveCompare(agent) == .orderedSame: agent
         case let (agent?, app?): "\(agent) in \(app)"
         case let (agent?, nil): agent
         case let (nil, app?): app

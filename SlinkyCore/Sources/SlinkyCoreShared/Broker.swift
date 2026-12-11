@@ -77,6 +77,16 @@ public enum Broker {
         "claude": "Claude Code", "codex": "Codex", "cursor-agent": "Cursor", "gemini": "Gemini CLI", "aider": "Aider", "opencode": "OpenCode",
     ]
 
+    /// The command for a Touch ID line: up to four words, with paths cut to their last part and long words
+    /// shortened, so a script in a deep temp folder reads "php names.php", not a wall of path.
+    public static func shortCommand(_ argv: [String]) -> String {
+        argv.prefix(4).map { word -> String in
+            var w = word.contains("/") && !word.hasPrefix("-") && !word.contains("://") ? (word as NSString).lastPathComponent : word
+            if w.isEmpty { w = word }
+            return w.count > 40 ? String(w.prefix(39)) + "…" : w
+        }.joined(separator: " ") + (argv.count > 4 ? " …" : "")
+    }
+
     /// Environment variables that could change what a command runs. Removed before secrets are handed over.
     public static func isStripped(_ name: String) -> Bool {
         ["NODE_OPTIONS", "BASH_ENV", "ENV", "LD_PRELOAD", "PYTHONSTARTUP", "PERL5OPT", "RUBYOPT"].contains(name) || name.hasPrefix("DYLD_")
