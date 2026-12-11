@@ -125,8 +125,11 @@ extension AppModel {
         }
         // Make sure we can see the vault before resolving names (the unlock is also the approval).
         let what = describe(request, peer: peer)
+        // Unlocking asks for Touch ID with this request's own line, so it counts as the yes below.
+        var approvedByUnlock = false
         if !isUnlocked {
             guard await unlockForRequest(reason: what) else { return .fail("Not allowed.") }
+            approvedByUnlock = true
         }
         let env = AppEnvironment(rawValue: (request.environment ?? "local").lowercased()) ?? .local
         let proj = request.project.flatMap { name in document.projects.first { $0.name.caseInsensitiveCompare(name) == .orderedSame } }
@@ -171,7 +174,7 @@ extension AppModel {
         let grantKey = [purpose.rawValue, proj?.id.uuidString ?? "", env.rawValue, request.keys.joined(separator: ","),
                         request.argv.joined(separator: " "), peer.display].joined(separator: "|")
         let reused = !peer.isAgent && (grants[grantKey].map { $0 > .now } ?? false)
-        if !reused, !(await approve(reason: describe(request, peer: peer, count: values.count + files.count, project: proj?.name, env: env))) {
+        if !reused, !approvedByUnlock, !(await approve(reason: describe(request, peer: peer, count: values.count + files.count, project: proj?.name, env: env))) {
             return .fail("Not allowed.")
         }
         if !peer.isAgent { grants[grantKey] = .now.addingTimeInterval(3600) }
@@ -188,16 +191,15 @@ extension AppModel {
         return r
     }
 
-    /// The Touch ID line: who wants what, for which command. Names and counts, never values.
+    /// The Touch ID line: who wants what, for which command. Names and counts, never values. macOS puts
+    /// "Slinky is trying to" in front of it, so it starts with a verb.
     private func describe(_ request: Broker.Request, peer: Peer, count: Int? = nil, project: String? = nil, env: AppEnvironment? = nil) -> String {
         let who = peer.display == "You" ? "the slinky command" : peer.display
         let things = count.map { "\($0) \($0 == 1 ? "secret" : "secrets")" } ?? "secrets"
         let from = [project, env?.title].compactMap { $0 }.joined(separator: ", ")
         let source = from.isEmpty ? "" : " from \(from)"
         switch request.purpose ?? .run {
-        case .run:
-            let command = request.argv.prefix(4).joined(separator: " ")
-            return "let \(who) run “\(command)” with \(things)\(source)"
+        case .run: return "give \(who) \(things)\(source) to run “\(Broker.shortCommand(request.argv))”"
         case .export: return "load \(things)\(source) into \(who == "the slinky command" ? "your shell" : who)"
         case .xcconfig: return "give \(who) \(things)\(source) for a build"
         }

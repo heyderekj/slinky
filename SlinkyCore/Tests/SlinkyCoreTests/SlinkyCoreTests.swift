@@ -857,6 +857,15 @@ struct ServiceTests {
 
 @Suite("Agents and CLI")
 struct BrokerTests {
+    @Test func touchIDLineShowsAShortCommand() {
+        #expect(Broker.shortCommand(["php", "/private/tmp/claude-501/s/123/scratchpad/names.php"]) == "php names.php")
+        #expect(Broker.shortCommand(["npm", "run", "dev"]) == "npm run dev")
+        #expect(Broker.shortCommand(["./script.sh"]) == "script.sh")
+        #expect(Broker.shortCommand(["node", "--require=./a/b.js", "x"]) == "node --require=./a/b.js x")
+        #expect(Broker.shortCommand(["a", "b", "c", "d", "e"]) == "a b c d …")
+        #expect(Broker.shortCommand([String(repeating: "x", count: 50)]).count == 40)
+    }
+
     @Test func agentsCantRunShellsOrSendThingsOff() {
         #expect(Broker.agentRefusal(["npm", "run", "dev"]) == nil)
         #expect(Broker.agentRefusal(["make", "test"]) == nil)
