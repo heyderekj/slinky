@@ -11,7 +11,7 @@ final class StatusItemController: NSObject, NSStatusItemExpandedInterfaceDelegat
     static let shared = StatusItemController()
 
     private var item: NSStatusItem?
-    private var panel: NSPanel?
+    private var panel: MenuPanel?
 
     /// Follows Settings › General › Show in menu bar.
     func start(model: AppModel, prefs: Preferences) {
@@ -24,13 +24,16 @@ final class StatusItemController: NSObject, NSStatusItemExpandedInterfaceDelegat
     private func update(show: Bool, model: AppModel) {
         if show, item == nil {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+            // macOS names unnamed items by the order they're made, so this one can inherit "hidden" from the
+            // MenuBarExtra that never shows on 27. The setting decides, not that saved state.
+            item.isVisible = true
             item.button?.image = MenuBarIcon.image
             item.button?.setAccessibilityLabel("Slinky")
             item.expandedInterfaceDelegate = self
             self.item = item
             let host = NSHostingController(rootView: MenuBarStack().symbolVariant(.fill).environment(model))
             host.sizingOptions = .preferredContentSize
-            let panel = NSPanel(contentViewController: host)
+            let panel = MenuPanel(contentViewController: host)
             panel.styleMask = [.nonactivatingPanel, .fullSizeContentView, .borderless]
             panel.level = .popUpMenu
             panel.isFloatingPanel = true
@@ -64,6 +67,11 @@ final class StatusItemController: NSObject, NSStatusItemExpandedInterfaceDelegat
         }
     }
 
+    /// Closes the panel, the way choosing an item closes a menu.
+    func dismiss() {
+        item?.expandedInterfaceSession?.cancel()
+    }
+
     // MARK: NSStatusItemExpandedInterfaceDelegate
 
     nonisolated func statusItem(_ statusItem: NSStatusItem, didBegin session: NSStatusItemExpandedInterfaceSession) {
@@ -87,6 +95,13 @@ final class StatusItemController: NSObject, NSStatusItemExpandedInterfaceDelegat
 
     // A click somewhere else, or a row that opened a window: the session ends the way a menu's would.
     nonisolated func windowDidResignKey(_ notification: Notification) {
-        MainActor.assumeIsolated { item?.expandedInterfaceSession?.cancel() }
+        MainActor.assumeIsolated { dismiss() }
     }
+}
+
+/// A borderless panel can't become key on its own, and one that never becomes key never resigns it, so the
+/// session wouldn't end when a row opens a window.
+@available(macOS 27, *)
+private final class MenuPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
 }
