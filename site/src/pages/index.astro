@@ -295,14 +295,18 @@ $ slinky lock</pre>
         <div class="b-tile b-tile--wide card-plain">
           <div><Icon name="cloudup" class="feature-icon" /><h3>Make a new key, send it where it runs</h3><p>“Make New Key on GitHub…” opens the right page and replaces it everywhere it’s used. Send a project’s variables to Vercel, Netlify, Cloudflare, Fly or GitHub Actions through their own tools.</p></div>
           <div class="b-art b-import" aria-hidden="true">
-            {[['Vercel', 'Production'], ['Netlify', 'All deploys'], ['Cloudflare', 'Workers, Pages'], ['Fly.io', 'acme-api']].map(([n, c], i) => (
+            {[['Vercel', 'Production'], ['Netlify', 'All deploys'], ['Cloudflare', 'Workers, Pages'], ['Fly.io', 'acme-api'], ['GitHub', 'Actions secrets']].map(([n, c], i) => (
               <div class="b-src"><Monogram text={n} size={24} /><b>{n}</b><small>{c}</small></div>
             ))}
             <p class="b-note">Values go on stdin, never in the command line</p>
           </div>
         </div>
-        <div class="b-tile card-plain"><Icon name="heart" class="feature-icon" /><h3>Health</h3><p>Finds your saved keys where they shouldn’t be, with one-click fixes and a check before each commit.</p>
+        <div class="b-tile card-plain"><Icon name="heart" class="feature-icon" /><h3>Health</h3><p>Finds your saved keys where they shouldn’t be, AI tools’ settings files included, with one-click fixes and a check before each commit.</p>
           <div class="b-art b-settings" aria-hidden="true"><div><span>.env in acme-web</span><b>Move into Slinky</b></div><div><span>A Claude Code conversation</span><b>Make a new key</b></div></div></div>
+        <div class="b-tile b-tile--wide b-tile--full card-plain">
+          <div><Icon name="people" class="feature-icon" /><h3>Hand off to a client</h3><p>When a project ends, send your client a list of the keys to replace: names and where to make new ones, never values. Check them off as they’re replaced, then remove everything of theirs from Slinky in one step.</p></div>
+          <div class="b-art b-settings" aria-hidden="true"><div><span>STRIPE_SECRET_KEY</span><b>Replaced</b></div><div><span>RESEND_API_KEY</span><b>Replaced</b></div><div><span>DATABASE_URL</span><small>Not yet</small></div></div>
+        </div>
         <div class="b-tile card-plain"><Icon name="file" class="feature-icon" /><h3>Apple developer files</h3><p>App Store Connect .p8 keys, certificates and service accounts, in the vault. Save a notarytool profile without the .p8 lying around.</p></div>
         <div class="b-tile card-plain"><Icon name="clock" class="feature-icon" /><h3>Activity</h3><p>What was copied or run, when, and by whom. Names only, kept in your vault.</p>
           <div class="b-art b-settings b-log" aria-hidden="true"><div><span><b>Claude Code</b> ran npm run dev</span><small>2 min ago</small></div><div><span><b>You</b> copied STRIPE_SECRET_KEY</span><small>1 hr ago</small></div></div></div>

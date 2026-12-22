@@ -9,8 +9,8 @@ const envRows = [
   { k: 'DATABASE_URL', on: [1, 1, 1] },
   { k: 'STRIPE_SECRET_KEY', on: [1, 1, 1] },
   { k: 'NEXT_PUBLIC_STRIPE_KEY', on: [1, 1, 1], plain: true },
-  { k: 'RESEND_API_KEY', on: [1, 0, 1] },
-  { k: 'OPENAI_API_KEY', on: [1, 1, 0] },
+  { k: 'RESEND_API_KEY', on: [1, 0, 1], where: 'Not in Preview' },
+  { k: 'OPENAI_API_KEY', on: [1, 1, 0], where: 'Not in Production' },
   { k: 'POSTHOG_KEY', missing: true },
   { k: 'SENTRY_DSN', missing: true },
 ];
@@ -75,6 +75,7 @@ const quick = [
           <button type="button" role="menuitem" data-share-jump="2">People in This Project…</button>
           <hr />
           <button type="button" role="menuitem">Send to Host…</button>
+          <button type="button" role="menuitem">Hand Off to Client…</button>
         </div>
       </span>
     </div>
@@ -84,7 +85,7 @@ const quick = [
         <div class={`env__row ${r.missing ? 'is-missing' : ''}`}>
           <span class="n">{i + 1}</span>
           <span class="k"><b>{r.k}</b><span class="v">{r.missing ? '  missing' : r.plain ? '=pk_live_…9a2c' : '=••••••••'}</span>{r.plain && <span class="chip chip--plain" style="margin-left:8px">Public</span>}</span>
-          {r.missing ? <span class="copy" style="height:22px">Add</span> : <span class="dots">{r.on!.map((o) => <i class={o ? 'on' : ''}></i>)}</span>}
+          {r.missing ? <span class="copy" style="height:22px">Add</span> : r.where && <span class="where">{r.where}</span>}
         </div>
       ))}
     </div>

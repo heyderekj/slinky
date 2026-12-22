@@ -514,14 +514,13 @@ button.replay:active { transform: scale(0.97); }
 .env__banner { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding: 8px 12px; border-radius: 10px; background: color-mix(in oklch, var(--app-amber) 13%, transparent); font-family: var(--app-font); font-size: 12px; }
 .env__row { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 10px; height: 34px; padding: 0 14px; border-top: 0.5px solid var(--app-sep); }
 .env__row:first-child { border-top: 0; }
+.env__row .k { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .env__row .n { color: var(--app-tertiary); text-align: right; }
 .env__row .v { color: var(--app-tertiary); }
 .env__row .k b { font-weight: 600; color: var(--app-text); }
 .env__row.is-missing { background: color-mix(in oklch, var(--app-amber) 7%, transparent); }
 .env__row.is-missing .k b { color: var(--app-amber); }
-.dots { display: flex; gap: 4px; }
-.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--app-sep); }
-.dots i.on { background: var(--brand); }
+.env__row .where { font-family: var(--app-font); font-size: 11.5px; color: var(--app-secondary); white-space: nowrap; }
 /* The project's environments, like the app since 1.1: glass tabs with counts, and the folder capsule. */
 .envbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .envtabs { display: inline-flex; padding: 3px; border-radius: 999px; font-size: 12.5px; }

@@ -19,6 +19,7 @@
 - **Health:** exact-match search for saved values in linked projects and their git history, Claude/Codex/Cursor conversations and settings files, and shell history, on the Mac, names and places only; one-click fixes; keys unused for 60 days and values saved twice.
 - **Apple developer files:** App Store Connect .p8 keys, certificates, service-account JSON (up to 256 KB) in the vault; save a notarytool keychain profile; app-specific passwords recognised.
 - **Rotation and hosts:** "Make New Key on <service>" opens the service's key page and replaces the key wherever it's used; Send to Host pushes a project's variables to Vercel, Netlify, Cloudflare Workers/Pages, Fly.io or GitHub Actions via their CLIs (values on stdin).
+- **Client handoff:** when a project ends, a list of the client's key names, services and key pages to send (never values), a checklist of what's been replaced, and one step that moves everything of theirs to Recently Deleted, with Undo. It doesn't turn off any keys.
 - **Activity:** what was copied, used or imported, when and by whom; names only, inside the vault. Item details show when each was last used.
 
 ## What leaves the Mac

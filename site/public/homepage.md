@@ -21,7 +21,7 @@ API keys, each project's .env, backup codes and recovery keys. Paste it, and Sli
 
 ## Also in Slinky
 
-The slinky command · Health (finds keys in project files, git history, AI conversations and shell history) · Apple developer files and notarytool profiles · Make a new key, send it to your host · Activity · Import from 1Password, Apple Passwords, Bitwarden, LastPass, KeePass or CSV · ⌘1–⌘8, select several, Undo · Shortcuts actions · Settings for locking and the clipboard · Updates that install in place · Native Swift, a 5 MB download, no dependencies.
+The slinky command · Health (finds your saved keys in project files, git history, AI tools' conversations and settings files, and shell history) · Apple developer files and notarytool profiles · Make a new key, send it to your host (Vercel, Netlify, Cloudflare, Fly or GitHub Actions) · Hand off to a client: a list of key names to replace, a checklist, and one step to remove everything of theirs · Activity · Import from 1Password, Apple Passwords, Bitwarden, LastPass, KeePass or CSV · ⌘1–⌘8, select several, Undo · Shortcuts actions · Settings for locking and the clipboard · Updates that install in place · Native Swift, a 6 MB download, no dependencies.
 
 ## Your things, in plain English
 
