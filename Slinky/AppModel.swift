@@ -611,18 +611,21 @@ final class AppModel {
         animated { change("Saved to Recovery Keys.") { $0.kept.insert(item, at: 0) } }
         Sounds.play(.saved)
         selection = .library(.recoveryKeys)
+        librarySelection = .kept(item.id)
     }
 
     func addKey(_ key: Key) {
         animated { change("Saved to Keys & Tokens.") { $0.keys.insert(key, at: 0) } }
         Sounds.play(.saved)
         selection = .library(.keys)
+        librarySelection = .key(key.id)
     }
 
     func addCodeSet(_ set: CodeSet) {
         animated { change("Saved \(set.codes.count) recovery codes.") { $0.codeSets.insert(set, at: 0) } }
         Sounds.play(.saved)
         selection = .library(.codes)
+        librarySelection = .codes(set.id)
     }
 
     enum ProjectChoice { case existing(UUID), new(String) }
@@ -944,9 +947,9 @@ final class AppModel {
     }
 
     /// A dropped or picked file becomes a secret file in the vault (256 KB at most). App Store Connect keys
-    /// get their Key ID from the file name, then Edit opens for the Issuer ID. In a project, the project stays on
-    /// screen and the message says where the file went.
-    func addFile(_ url: URL) {
+    /// get their Key ID from the file name, then Edit opens for the Issuer ID. Brought in from a
+    /// project (`opening: false`), the project stays on screen and the message says where the file went.
+    func addFile(_ url: URL, opening: Bool = true) {
         guard isUnlocked else { return }
         guard let data = try? Data(contentsOf: url) else { show("Couldn't read \(url.lastPathComponent).", style: .info); return }
         guard data.count <= SecretFile.maxBytes else {
@@ -960,16 +963,11 @@ final class AppModel {
         let file = SecretFile(name: name, filename: url.lastPathComponent, kind: kind, data: data, fields: fields)
         animated { change("Saved \(url.lastPathComponent) to Keys & Tokens. You can move the original to the Trash.") { $0.secretFiles.insert(file, at: 0) } }
         Sounds.play(.saved)
-        if !isShowingProject {
+        if opening {
             selection = .library(.keys)
             librarySelection = .file(file.id)
         }
         if kind == .appStoreConnectKey, file.fields["Issuer ID"] == nil { editing = .file(file.id) }
-    }
-
-    /// Whether a project is on screen. Bringing something in from there doesn't leave it.
-    var isShowingProject: Bool {
-        if case .project? = selection { true } else { false }
     }
 
     func deleteKept(_ id: UUID) {
@@ -1141,24 +1139,32 @@ final class AppModel {
         guard !items.isEmpty else { return false }
         let summary = FolderChanges.Summary(new: items.count, unchanged: unchanged, skipped: skipped)
         let entry = ActivityEntry(action: .imported, names: items.map(\.name), detail: file.map { "from \($0)" } ?? "")
+        var first: LibraryRef?   // opens afterwards, so what came in is what's on screen
         var saved = false
-        animated { saved = change("Imported: \(summary.text)." + (isShowingProject ? " Find them in All." : ""), undo: .records(name: "Import", undone: "Took back the import."),
+        animated { saved = change("Imported: \(summary.text).", undo: .records(name: "Import", undone: "Took back the import."),
                                   activity: entry, toastStyle: .success) { doc in
             for item in items {
                 switch item.kind {
                 case let .key(provider, isLive, expires):
-                    doc.keys.append(Key(name: item.name, value: item.value, provider: provider, isLive: isLive,
-                                        expires: expires, note: item.note))
+                    let key = Key(name: item.name, value: item.value, provider: provider, isLive: isLive,
+                                  expires: expires, note: item.note)
+                    doc.keys.append(key)
+                    first = first ?? .key(key.id)
                 case let .codes(codes):
-                    doc.codeSets.append(CodeSet(account: item.name, codes: codes))
+                    let set = CodeSet(account: item.name, codes: codes)
+                    doc.codeSets.append(set)
+                    first = first ?? .codes(set.id)
                 case let .recoveryKey(kind):
-                    doc.kept.append(KeptItem(label: item.name, kind: kind, value: item.value, note: item.note))
+                    let kept = KeptItem(label: item.name, kind: kind, value: item.value, note: item.note)
+                    doc.kept.append(kept)
+                    first = first ?? .kept(kept.id)
                 }
             }
         } }
         guard saved else { return false }
         Sounds.play(.imported)
-        if !isShowingProject { selection = .library(.all) }
+        selection = .library(.all)
+        librarySelection = first
         return true
     }
 
