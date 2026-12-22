@@ -838,7 +838,7 @@ struct AddItemPanel: View {
 
     private var codes: [String] {
         if case let .recoveryCodes(found)? = detection?.kind { return found }
-        return RecoveryCodes.extract(text)
+        return RecoveryCodes.extract(text, minimum: 2)   // what Save needs
     }
 
     /// The value splits into a recognizable head (like "sk_live_"), a middle that turns into dots, and the last 4.

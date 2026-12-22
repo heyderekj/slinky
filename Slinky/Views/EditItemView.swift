@@ -414,7 +414,7 @@ private struct EditPanel: View {
         return subject
     }
 
-    private var parsedCodes: [String] { RecoveryCodes.extract(newCodes) }
+    private var parsedCodes: [String] { RecoveryCodes.extract(newCodes, minimum: 2) }
 
     private var canSave: Bool {
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { return false }

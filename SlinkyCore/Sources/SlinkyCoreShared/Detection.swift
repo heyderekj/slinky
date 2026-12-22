@@ -132,20 +132,61 @@ public enum Detector {
 }
 
 public enum RecoveryCodes {
-    /// Pulls 2FA backup codes out of a pasted block: "a1b2c-3d4e5", "1234 5678", "ABCD-EFGH", or 8–12 char tokens one per line.
-    public static func extract(_ text: String) -> [String] {
-        let patterns = [
-            #"\b[A-Za-z0-9]{4,6}-[A-Za-z0-9]{4,6}\b"#,     // GitHub, Vercel, npm style
-            #"\b\d{4} \d{4}\b"#,                           // Google style
+    /// Pulls 2FA backup codes out of a pasted block: groups with hyphens ("a1b2c-3d4e5", "a1b2c3d4-e5f6a7b8"),
+    /// "1234 5678", six-digit codes, or 7–12 character tokens, one per line or in columns. The shape that finds the
+    /// most codes wins. Fewer than `minimum` is nothing: four when Slinky is guessing what a paste is, two once the
+    /// person has said these are codes.
+    public static func extract(_ text: String, minimum: Int = 4) -> [String] {
+        let text = normalized(text)
+        let hyphenated = matches(#"(?<![\w-])[A-Za-z0-9]{4,8}(?:-[A-Za-z0-9]{4,8}){1,3}(?![\w-])"#, in: text)
+        let candidates = [
+            looksGenerated(hyphenated) ? hyphenated : [],  // GitHub, Vercel, npm style, never "long-term, opt-out"
+            matches(#"\b\d{4} \d{4}\b"#, in: text),        // Google style
+            tokens(in: text),
         ]
-        for p in patterns {
-            let found = matches(p, in: text)
-            if found.count >= 4 { return found }
+        let best = candidates.reduce([]) { $1.count > $0.count ? $1 : $0 }
+        return best.count >= minimum ? best : []
+    }
+
+    /// Pages and PDFs copy with no-break spaces and typographic dashes. The codes themselves use plain ones.
+    private static func normalized(_ text: String) -> String {
+        var scalars = String.UnicodeScalarView()
+        for scalar in DotEnv.withoutInvisibles(text).unicodeScalars {
+            switch scalar.value {
+            case 0xA0, 0x2000...0x200A, 0x202F, 0x205F, 0x3000: scalars.append(" ")
+            case 0x2010...0x2015, 0x2212: scalars.append("-")
+            default: scalars.append(scalar)
+            }
         }
-        // One code per line, 8–12 alphanumerics.
-        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-        let tokens = lines.filter { $0.range(of: #"^[A-Za-z0-9]{8,12}$"#, options: .regularExpression) != nil }
-        return tokens.count >= 4 ? tokens : []
+        return String(scalars)
+    }
+
+    /// Words joined by a hyphen have the same shape as codes. Codes have digits or are all capitals.
+    private static func looksGenerated(_ codes: [String]) -> Bool {
+        codes.filter { $0.contains(where: \.isNumber) || $0 == $0.uppercased() }.count * 2 >= codes.count
+    }
+
+    /// Codes without a separator. A line counts only when everything on it is a code, so prose never matches.
+    /// A list number or bullet in front is fine.
+    private static func tokens(in text: String) -> [String] {
+        var seen = Set<String>()
+        var out: [String] = []
+        for line in text.split(whereSeparator: \.isNewline) {
+            let bare = line.replacingOccurrences(of: #"^\s*(\d{1,2}[.):]|[-*•☐□])\s+"#, with: "", options: .regularExpression)
+            let words = bare.split(whereSeparator: { $0.isWhitespace || $0 == "," || $0 == ";" }).map(String.init)
+            guard !words.isEmpty, words.allSatisfy({ isToken($0, alone: words.count == 1) }) else { continue }
+            out += words.filter { seen.insert($0).inserted }
+        }
+        return out
+    }
+
+    /// Six digits, or 7–12 letters and digits. All-letter tokens could be words, so they count only on their own
+    /// line, and at seven characters (Steam) only in capitals.
+    private static func isToken(_ word: String, alone: Bool) -> Bool {
+        if word.range(of: #"^\d{6}$"#, options: .regularExpression) != nil { return true }
+        guard word.range(of: #"^[A-Za-z0-9]{7,12}$"#, options: .regularExpression) != nil else { return false }
+        if word.contains(where: \.isNumber) { return true }
+        return alone && (word.count >= 8 || word == word.uppercased())
     }
 
     public static func guessProvider(_ text: String) -> String? {

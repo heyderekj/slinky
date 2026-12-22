@@ -50,6 +50,42 @@ struct DetectionTests {
         #expect(d.destination == .codes)
     }
 
+    @Test func recoveryCodeFormats() throws {
+        // Vercel, Steam, Google and six-digit codes (#9). All made up.
+        let blocks = [
+            ["a1b2c3d4-e5f6a7b8", "11223344-aabbccdd", "deadbeef-cafebabe", "0f1e2d3c-4b5a6978"],
+            ["BNC87C5", "AAAPK38", "CWSSXTR", "CC29HW6"],
+            ["1234 5678", "8765 4321", "1122 3344", "5566 7788"],
+            ["123456", "654321", "112233", "445566"],
+            ["ab12-cd34-ef56", "gh78-ij90-kl12", "mn34-op56-qr78", "st90-uv12-wx34"],
+        ]
+        for block in blocks {
+            #expect(RecoveryCodes.extract(block.joined(separator: "\n")) == block)
+            guard case let .recoveryCodes(codes)? = Detector.detect(block.joined(separator: "\n"))?.kind else {
+                Issue.record("expected codes for \(block[0])"); continue
+            }
+            #expect(codes == block)
+        }
+    }
+
+    @Test func recoveryCodesAsPagesPasteThem() {
+        // No-break spaces, typographic dashes, list numbers, columns, and a code pasted twice.
+        #expect(RecoveryCodes.extract("1234\u{00A0}5678\n8765\u{202F}4321", minimum: 2) == ["1234 5678", "8765 4321"])
+        #expect(RecoveryCodes.extract("a1b2c3d4\u{2013}e5f6a7b8\n11223344\u{2011}aabbccdd", minimum: 2) == ["a1b2c3d4-e5f6a7b8", "11223344-aabbccdd"])
+        #expect(RecoveryCodes.extract("1. 123456\n2. 654321\n3. 112233\n4. 123456", minimum: 2) == ["123456", "654321", "112233"])
+        #expect(RecoveryCodes.extract("BNC87C5  AAAPK38\nCWSS3T4\tCC29HW6") == ["BNC87C5", "AAAPK38", "CWSS3T4", "CC29HW6"])
+    }
+
+    @Test func recoveryCodesNeedEnoughAndNotJustWords() {
+        // Two are enough when the person says they're codes, never for a guess.
+        #expect(RecoveryCodes.extract("a1b2c-3d4e5\nf6a7b-8c9d0").isEmpty)
+        #expect(RecoveryCodes.extract("a1b2c-3d4e5\nf6a7b-8c9d0", minimum: 2).count == 2)
+        #expect(RecoveryCodes.extract("A long-term plan, well-known names, self-made tools and open-source code").isEmpty)
+        #expect(RecoveryCodes.extract("please restore account\nbefore tomorrow morning\ncontact support", minimum: 2).isEmpty)
+        #expect(RecoveryCodes.extract("Order 123456 shipped\nOrder 654321 shipped", minimum: 2).isEmpty)
+        #expect(RecoveryCodes.extract("00000000-0000-4000-8000-000000000001\n00000000-0000-4000-8000-000000000002", minimum: 2).isEmpty)
+    }
+
     @Test func walletSeedIsRefused() throws {
         let seed = "apple banana cherry delta eagle fable gamma hotel india juliet kilo lemon"
         #expect(try #require(Detector.detect(seed)).kind == .walletSeed)
