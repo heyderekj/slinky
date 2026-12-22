@@ -389,7 +389,7 @@ private struct SyncPane: View {
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
         panel.prompt = "Sync Here"
-        panel.message = "Choose a folder your sync service keeps on all your Macs, like one in iCloud Drive. Slinky puts an encrypted copy of your vault in it."
+        panel.message = "Choose a folder that syncs to all your Macs."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         if model.hasVault {
             sync.choose(url)

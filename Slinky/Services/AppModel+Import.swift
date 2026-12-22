@@ -120,7 +120,7 @@ extension AppModel {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.prompt = "Link"
-        panel.message = "Choose the project's folder. Slinky reads its .env files and shows what would change. It never changes them."
+        panel.message = "Slinky reads the folder's .env files and never changes them."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         review = FolderReview(target: .project(projectID), folders: [url])
     }

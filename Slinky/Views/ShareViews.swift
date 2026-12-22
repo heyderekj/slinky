@@ -475,7 +475,7 @@ struct SharedProjectSheet: View {
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
         panel.prompt = "Choose"
-        panel.message = "Choose a folder your team shares, like a shared folder in iCloud Drive or Dropbox."
+        panel.message = "Choose a folder your team shares."
         if panel.runModal() == .OK { folder = panel.url }
     }
 }

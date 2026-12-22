@@ -339,7 +339,7 @@ struct ProjectView: View {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = ".env.example"
         panel.showsHiddenFiles = true
-        panel.message = "A .env.example lists the variable names with no values. It's safe to commit."
+        panel.message = "This file lists the variable names, with no values."
         if let folder = p.folders.first { panel.directoryURL = URL(fileURLWithPath: folder) }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let names = p.variables.map(\.name)
@@ -357,7 +357,7 @@ struct ProjectView: View {
         panel.showsHiddenFiles = true
         panel.allowsMultipleSelection = false
         panel.prompt = "Import"
-        panel.message = "Choose a .env file. Slinky shows what it would change before saving. A .env.example only marks which variables are missing."
+        panel.message = "Choose a .env or .env.example file."
         if let folder = p.folders.first { panel.directoryURL = URL(fileURLWithPath: folder) }
         if panel.runModal() == .OK, let url = panel.url { model.open([url], on: .project(projectID, environment: env)) }
     }
