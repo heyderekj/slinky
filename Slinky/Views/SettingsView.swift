@@ -443,7 +443,9 @@ private struct AboutPane: View {
             Section {
                 Link("slinkyfiles.com", destination: URL(string: "https://slinkyfiles.com")!).foregroundStyle(Color.glacierInk)
                 Link("Source code on GitHub", destination: URL(string: "https://github.com/heyderekj/slinky")!).foregroundStyle(Color.glacierInk)
-                Link("derek@testamentmade.com", destination: URL(string: "mailto:derek@testamentmade.com")!).foregroundStyle(Color.glacierInk)
+                // Verbatim: SwiftUI turns a bare address into its own system-blue link.
+                Link(destination: URL(string: "mailto:derek@testamentmade.com")!) { Text(verbatim: "derek@testamentmade.com") }
+                    .foregroundStyle(Color.glacierInk)
             } footer: {
                 Text("Made by Testament Made, LLC. Free and open source under the MIT License.")
                     .font(.caption).foregroundStyle(.secondary)
