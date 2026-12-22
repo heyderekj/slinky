@@ -103,6 +103,49 @@ enum SnapshotRunner {
          Person(name: "Ben Okafor-Lindqvist", cards: [demoCard("Ben"), demoCard("Ben2")], checked: false)]
     }
 
+    /// `--real-sheets`: opens each sheet on a window far off screen and draws the sheet's own window, with the safe
+    /// area, corners and ground macOS gives it. With permission to record the screen it's what the window server
+    /// shows, glass included; without, it's the window's own drawing, where glass is flat.
+    static func realSheets(to out: URL, only: String?, dark: Bool, _ model: AppModel) {
+        let live = CGPreflightScreenCaptureAccess()
+        print("live capture: \(live)")
+        for shot in shots where shot.sheet != nil && (only == nil || shot.name.contains(only!)) {
+            model.startDemo(shot.fixture)
+            shot.setup(model)
+            let content = shot.sheet!(model).symbolVariant(.fill).environment(model)
+            let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 1100, height: 800),
+                                  styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            // The main window's own chrome: SwiftUI's toolbar over full-height content.
+            window.contentViewController = NSHostingController(rootView: NavigationStack {
+                Color.surface.toolbar { Button("Add", systemImage: "plus") {} }.sheet(isPresented: .constant(true)) { content }
+            })
+            window.toolbarStyle = .unified
+            window.setContentSize(NSSize(width: 1100, height: 800))
+            window.orderFrontRegardless()
+            RunLoop.main.run(until: Date().addingTimeInterval(2))
+            // `--sheet-inset 32`: the title bar's height some sheets keep clear at their top, when this one doesn't.
+            if let i = CommandLine.arguments.firstIndex(of: "--sheet-inset"), i + 1 < CommandLine.arguments.count,
+               let inset = Double(CommandLine.arguments[i + 1]) {
+                window.attachedSheet?.contentView?.additionalSafeAreaInsets.top = inset
+                RunLoop.main.run(until: Date().addingTimeInterval(1))
+            }
+            guard let sheet = window.attachedSheet, let frame = sheet.contentView?.superview else { print("\(shot.name): no sheet"); continue }
+            print("\(shot.name): sheet \(sheet.frame.size), top inset \(sheet.contentView?.safeAreaInsets.top ?? 0), style \(sheet.styleMask.rawValue), \(type(of: sheet)), toolbar \(window.toolbar != nil)")
+            let file = out.appendingPathComponent("\(shot.name)-sheet\(dark ? "-dark" : "").png")
+            if live {
+                let p = Process()
+                p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+                p.arguments = ["-x", "-o", "-l\(sheet.windowNumber)", file.path]
+                try? p.run()
+                p.waitUntilExit()
+            } else if let rep = frame.bitmapImageRepForCachingDisplay(in: frame.bounds) {
+                frame.cacheDisplay(in: frame.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: file)
+            }
+            window.orderOut(nil)
+        }
+    }
+
     static func run(folder: String, only: String?) {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
@@ -113,6 +156,7 @@ enum SnapshotRunner {
         let out = URL(fileURLWithPath: folder, isDirectory: true)
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let model = AppModel.shared
+        if CommandLine.arguments.contains("--real-sheets") { return realSheets(to: out, only: only, dark: dark, model) }
         for shot in shots where only == nil || shot.name.contains(only!) {
             for size in shot.sheet == nil ? sizes : [CGSize(width: 600, height: 680)] {
                 model.startDemo(shot.fixture)

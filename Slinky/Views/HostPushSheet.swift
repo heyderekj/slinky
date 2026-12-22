@@ -43,7 +43,7 @@ struct HostPushSheet: View {
                 .padding(.top, 4)
                 .padding(.bottom, 22)
         }
-        .frame(width: 540, height: height)
+        .heroSheetFrame(width: 540, height: height)
         .onAppear {
             reset()
             hostChanged()

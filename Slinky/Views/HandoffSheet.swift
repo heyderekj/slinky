@@ -42,7 +42,7 @@ struct HandoffSheet: View {
             .padding(.top, 8)
             .padding(.bottom, 22)
         }
-        .frame(width: 600, height: min(Self.maxHeight, ideal))
+        .heroSheetFrame(width: 600, height: min(Self.maxHeight, ideal))
         .onExitCommand { dismiss() }
         .confirmationDialog("Remove \(project?.name ?? "this client") from Slinky?", isPresented: $confirmRemove) {
             Button("Remove", role: .destructive) {
@@ -58,7 +58,7 @@ struct HandoffSheet: View {
     private static let maxHeight: CGFloat = 680
     private func idealHeight(_ groups: [HandoffGroup], outside: Int) -> CGFloat {
         let rows = groups.reduce(CGFloat(0)) { h, g in
-            h + CGFloat(g.toReplace.count) * 49 + (g.settings.isEmpty ? 0 : 50) + (g.entries.isEmpty ? 34 : 0)
+            h + CGFloat(g.toReplace.count) * 49 + (g.settings.isEmpty ? 0 : 50) + (g.entries.isEmpty ? 38 : 0)
         }
         let headers = groups.count > 1 ? CGFloat(groups.count) * 40 - 16 : 0
         return 298 + rows + headers + CGFloat(outside) * 18 + (message == nil ? 0 : 30)
@@ -157,7 +157,7 @@ struct HandoffSheet: View {
         Text(text)
             .font(.subheadline).foregroundStyle(.secondary).lineLimit(3)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 12).padding(.vertical, 10)
+            .padding(.horizontal, 12).padding(.vertical, 12)
     }
 
     /// What each row's icon is worked out from.

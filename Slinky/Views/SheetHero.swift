@@ -7,6 +7,11 @@ struct SheetHero<Destination: View>: View {
     let title: String
     let detail: String
     @ViewBuilder var destination: Destination
+    /// A sheet on Tahoe keeps a title bar's height clear at its top, even with no title bar.
+    @State private var topInset: CGFloat = 0
+
+    /// The icon's cyan (#1ac8db), not the deeper accent, which turns gray as a pale tint.
+    private static var wash: Color { Color(red: 0.102, green: 0.784, blue: 0.859) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -34,15 +39,34 @@ struct SheetHero<Destination: View>: View {
                 .padding(.top, 5)
         }
         .padding(.horizontal, 22)
-        .padding(.top, 26)
+        .padding(.top, max(4, 28 - topInset))
         .padding(.bottom, 14)
         .frame(maxWidth: .infinity)
         .background {
-            // The app icon's own cyan: the deeper accent turns gray this faint.
-            let glacier = Color(red: 0.10, green: 0.78, blue: 0.86)
-            LinearGradient(colors: [glacier.opacity(0.2), glacier.opacity(0)], startPoint: .top, endPoint: .bottom)
+            // Up to the sheet's own edge: stopping at the safe area left a white strip with a hard line under it.
+            LinearGradient(colors: [Self.wash.opacity(0.2), Self.wash.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(.container, edges: .top)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
     }
+}
+
+/// A sheet's size, less what `SheetHero` gives up to the room macOS keeps clear above it, so that room doesn't turn
+/// into a gap over the buttons.
+private struct HeroSheetFrame: ViewModifier {
+    let width: CGFloat
+    let height: CGFloat
+    @State private var topInset: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .frame(width: width, height: height - min(24, topInset), alignment: .top)
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
+    }
+}
+
+extension View {
+    func heroSheetFrame(width: CGFloat, height: CGFloat) -> some View { modifier(HeroSheetFrame(width: width, height: height)) }
 }
 
 extension Color {
