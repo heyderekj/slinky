@@ -19,7 +19,14 @@ enum SnapshotRunner {
     static let sizes: [CGSize] = [CGSize(width: 880, height: 560), CGSize(width: 1100, height: 680), CGSize(width: 1440, height: 900)]
 
     static var shots: [Shot] {
-        [
+        // Every host: each has its own form rows.
+        HostPush.Host.allCases.map { host in
+            Shot(name: "host-\(host.rawValue)", fixture: .worst) { _ in } sheet: { m in AnyView(HostPushSheet(projectID: m.document.projects[0].id, host: host)) }
+        } + [
+            Shot(name: "host-small", fixture: .one) { m in
+                m.document.projects[0].folders = ["/tmp/harbor-app"]
+                m.document.projects[0].variables[0].values["production"] = "EXAMPLE"
+            } sheet: { m in AnyView(HostPushSheet(projectID: m.document.projects[0].id, host: .github)) },
             Shot(name: "library", fixture: .worst) { m in m.librarySelection = m.document.keys.first.map { .key($0.id) } },
             Shot(name: "plain-library", fixture: .worst) { _ in },
             Shot(name: "library-codes", fixture: .worst) { m in m.librarySelection = m.document.codeSets.first.map { .codes($0.id) } },
@@ -54,7 +61,6 @@ enum SnapshotRunner {
                     h.items = Set(m.document.keys.prefix(3).map(\.id) + m.document.codeSets.prefix(1).map(\.id) + m.document.kept.prefix(1).map(\.id))
                 }
             } sheet: { m in AnyView(HandoffSheet(projectID: m.document.projects.last!.id)) },
-            Shot(name: "host-github", fixture: .worst) { _ in } sheet: { m in AnyView(HostPushSheet(projectID: m.document.projects[0].id, host: .github)) },
             Shot(name: "health", fixture: .worst) { m in m.selection = .attention },
             Shot(name: "activity", fixture: .worst) { m in m.selection = .activity },
             Shot(name: "trash", fixture: .worst) { m in m.selection = .trash },
@@ -101,8 +107,9 @@ enum SnapshotRunner {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
         app.finishLaunching()
-        // `--dark` draws them in dark mode.
-        app.appearance = NSAppearance(named: CommandLine.arguments.contains("--dark") ? .darkAqua : .aqua)
+        // `--dark` draws them in dark mode, beside the light ones.
+        let dark = CommandLine.arguments.contains("--dark")
+        app.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         let out = URL(fileURLWithPath: folder, isDirectory: true)
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let model = AppModel.shared
@@ -110,9 +117,11 @@ enum SnapshotRunner {
             for size in shot.sheet == nil ? sizes : [CGSize(width: 600, height: 680)] {
                 model.startDemo(shot.fixture)
                 shot.setup(model)
-                let content = shot.sheet?(model) ?? AnyView(RootView())
+                // A sheet's window paints its own ground, which a picture of the view alone would leave out.
+                let content = shot.sheet.map { AnyView($0(model).background(Color(nsColor: .windowBackgroundColor))) } ?? AnyView(RootView())
                 let window = NSWindow(contentRect: NSRect(origin: CGPoint(x: -20_000, y: -20_000), size: size),
-                                      styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+                                      styleMask: shot.sheet == nil ? [.titled, .fullSizeContentView] : [.borderless],   // sheets have no title bar
+                                      backing: .buffered, defer: false)
                 window.titlebarAppearsTransparent = true
                 let host = NSHostingView(rootView: content.symbolVariant(.fill).environment(model))
                 host.frame = NSRect(origin: .zero, size: size)
@@ -122,7 +131,7 @@ enum SnapshotRunner {
                 host.layoutSubtreeIfNeeded()
                 if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
                     host.cacheDisplay(in: host.bounds, to: rep)
-                    let file = out.appendingPathComponent("\(shot.name)-\(Int(size.width)).png")
+                    let file = out.appendingPathComponent("\(shot.name)-\(Int(size.width))\(dark ? "-dark" : "").png")
                     try? rep.representation(using: .png, properties: [:])?.write(to: file)
                 }
                 window.orderOut(nil)

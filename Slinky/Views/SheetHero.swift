@@ -13,8 +13,8 @@ struct SheetHero<Destination: View>: View {
             HStack(spacing: 14) {
                 Monogram(text: project, size: 52)
                 HStack(spacing: 6) {
-                    ForEach(0..<3, id: \.self) { i in
-                        Circle().fill(Color.accentColor.opacity(0.3 + Double(i) * 0.25)).frame(width: 5, height: 5)
+                    ForEach(0..<5, id: \.self) { i in
+                        Circle().fill(Color.glacierInk.opacity(0.25 + Double(i) * 0.17)).frame(width: 5, height: 5)
                     }
                 }
                 destination.frame(width: 52, height: 52)
@@ -38,9 +38,21 @@ struct SheetHero<Destination: View>: View {
         .padding(.bottom, 14)
         .frame(maxWidth: .infinity)
         .background {
-            LinearGradient(colors: [Color.accentColor.opacity(0.16), Color.accentColor.opacity(0)], startPoint: .top, endPoint: .bottom)
+            // The app icon's own cyan: the deeper accent turns gray this faint.
+            let glacier = Color(red: 0.10, green: 0.78, blue: 0.86)
+            LinearGradient(colors: [glacier.opacity(0.2), glacier.opacity(0)], startPoint: .top, endPoint: .bottom)
         }
     }
+}
+
+extension Color {
+    /// The accent for small marks and washes: the accent itself in light mode, the icon's brighter glacier in dark
+    /// mode, where the accent is too deep to see on near-black.
+    static var glacierInk: Color { Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(red: 0.34, green: 0.80, blue: 0.87, alpha: 1)
+            : NSColor(red: 0.043, green: 0.498, blue: 0.561, alpha: 1)
+    }) }
 }
 
 /// A symbol on a tile the same shape and rim as `Monogram`, for a destination that isn't a service.
@@ -52,10 +64,10 @@ struct SymbolTile: View {
         let shape = RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
         Image(systemName: symbol)
             .font(.system(size: size * 0.44, weight: .semibold))
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(Color.glacierInk)
             .frame(width: size, height: size)
             .background(Color.paper, in: shape)
-            .overlay(shape.strokeBorder(Color.accentColor.opacity(0.28), lineWidth: 1))
+            .overlay(shape.strokeBorder(Color.glacierInk.opacity(0.28), lineWidth: 1))
             .shadow(color: .black.opacity(0.08), radius: size * 0.03, y: size * 0.02)
     }
 }

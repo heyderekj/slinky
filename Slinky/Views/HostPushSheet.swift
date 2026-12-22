@@ -5,6 +5,7 @@ import SwiftUI
 struct HostPushSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let projectID: UUID
     @State private var host: HostPush.Host
     @State private var env: AppEnvironment = .production
@@ -36,13 +37,13 @@ struct HostPushSheet: View {
                     .id(host)
                     .transition(.opacity)
             }
-            .animation(.smooth(duration: 0.25), value: host)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: host)
             content
                 .padding(.horizontal, 22)
                 .padding(.top, 4)
                 .padding(.bottom, 22)
         }
-        .frame(width: 540, height: 680)
+        .frame(width: 540, height: height)
         .onAppear {
             reset()
             hostChanged()
@@ -53,6 +54,16 @@ struct HostPushSheet: View {
         .onChange(of: target) { remote = nil }
         .onChange(of: gitHubEnvironment) { remote = nil }
     }
+
+    /// As tall as a short list needs, up to a size that fits a small MacBook; longer lists scroll.
+    private var height: CGFloat {
+        let form: CGFloat = host == .github ? 150 : host == .workers ? 76 : 113
+        let list = folder == nil || names.isEmpty ? 34 : 38 + rowsHeight
+        return min(680, 252 + form + list + (message == nil ? 0 : 44))
+    }
+
+    /// 44 points a row and a divider between; a name the host refuses has a second line.
+    private var rowsHeight: CGFloat { CGFloat(names.count) * 45 - 1 + CGFloat(names.filter { !accepts($0) }.count) * 6 }
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -79,9 +90,10 @@ struct HostPushSheet: View {
             }
             .formStyle(.grouped)
             .scrollDisabled(true)
-            // The form's own side margins, so it lines up with everything else in the sheet.
-            .padding(.horizontal, -20)
-            .frame(height: host == .github ? 184 : host.targetLabel != nil || host == .vercel || host == .netlify ? 168 : 128)
+            .scrollContentBackground(.hidden)
+            // As tall as its rows for this host, and without the form's own margins, so it lines up with the cards.
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(-20)
 
             if folder == nil {
                 Label("Link the project folder first (Add › Link Folder…): the host's tool reads its settings from there.", systemImage: "folder.badge.questionmark")
@@ -97,16 +109,19 @@ struct HostPushSheet: View {
                     }
                 }
                 ScrollView {
-                    FieldCard {
+                    VStack(spacing: 0) {
                         ForEach(Array(names.enumerated()), id: \.element) { index, name in
                             if index > 0 { Divider().padding(.leading, 78) }
                             row(name)
                         }
                     }
-                    .padding(1)   // the card's hairline edge
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .frame(minHeight: 120)
+                // The card stays put and its rows scroll inside it (the same paper and edge as `FieldCard`).
+                .background(Color.paper)
+                .clipShape(.rect(cornerRadius: 18))
+                .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.secondary.opacity(0.18), lineWidth: 1))
+                .frame(minHeight: min(120, rowsHeight), maxHeight: rowsHeight)
                 if let remote {
                     let extra = remote.subtracting(names).sorted()
                     if !extra.isEmpty {
@@ -115,7 +130,7 @@ struct HostPushSheet: View {
                 }
             }
 
-            Spacer(minLength: 0)
+            if folder == nil || names.isEmpty { Spacer(minLength: 0) }
             if let message { Text(message).font(.callout).foregroundStyle(.secondary).textSelection(.enabled) }
 
             HStack {

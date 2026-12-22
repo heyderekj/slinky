@@ -18,6 +18,8 @@ struct HandoffSheet: View {
         let groups = model.document.handoffGroups(handoff)
         let keys = groups.flatMap(\.toReplace)
         let left = keys.filter { !handoff.done.contains($0.id) }.count
+        let outside = model.placesOutside(handoff)
+        let ideal = idealHeight(groups, outside: outside.count)
         VStack(spacing: 0) {
             SheetHero(project: project?.name ?? "", title: "Hand Off \(project?.name ?? "")",
                       detail: "Send your client the list of keys, check off each one once it's replaced, then remove their things from Slinky. The list has names only, never values.") {
@@ -25,7 +27,7 @@ struct HandoffSheet: View {
             }
             VStack(alignment: .leading, spacing: 14) {
                 progress(total: keys.count, left: left, handoff)
-                list(groups, handoff: handoff, outside: model.placesOutside(handoff))
+                list(groups, handoff: handoff, outside: outside, fits: ideal <= Self.maxHeight)
                 if let message { Text(message).font(.callout).foregroundStyle(.secondary) }
                 HStack {
                     Button("Remove from Slinky…", role: .destructive) { confirmRemove = true }.glassButton()
@@ -40,7 +42,7 @@ struct HandoffSheet: View {
             .padding(.top, 8)
             .padding(.bottom, 22)
         }
-        .frame(width: 600, height: height(groups))
+        .frame(width: 600, height: min(Self.maxHeight, ideal))
         .onExitCommand { dismiss() }
         .confirmationDialog("Remove \(project?.name ?? "this client") from Slinky?", isPresented: $confirmRemove) {
             Button("Remove", role: .destructive) {
@@ -52,10 +54,14 @@ struct HandoffSheet: View {
         }
     }
 
-    /// As tall as a short list needs, up to a size that fits a small MacBook; longer lists scroll.
-    private func height(_ groups: [HandoffGroup]) -> CGFloat {
-        let rows = groups.reduce(CGFloat(0)) { h, g in h + 46 + CGFloat(g.toReplace.count) * 50 + (g.settings.isEmpty ? 0 : 40) }
-        return min(680, max(420, 340 + rows))
+    /// As tall as the list needs. The sheet stops at `maxHeight`, a size that fits a small MacBook; longer lists scroll.
+    private static let maxHeight: CGFloat = 680
+    private func idealHeight(_ groups: [HandoffGroup], outside: Int) -> CGFloat {
+        let rows = groups.reduce(CGFloat(0)) { h, g in
+            h + CGFloat(g.toReplace.count) * 49 + (g.settings.isEmpty ? 0 : 50) + (g.entries.isEmpty ? 34 : 0)
+        }
+        let headers = groups.count > 1 ? CGFloat(groups.count) * 40 - 16 : 0
+        return 298 + rows + headers + CGFloat(outside) * 18 + (message == nil ? 0 : 30)
     }
 
     /// How far along it is: the count, and a bar that fills as keys are checked off.
@@ -76,7 +82,7 @@ struct HandoffSheet: View {
                 Capsule().fill(Color.secondary.opacity(0.14))
                     .overlay(alignment: .leading) {
                         GeometryReader { g in
-                            Capsule().fill(Color.accentColor.gradient)
+                            Capsule().fill(Color.accentColor)
                                 .frame(width: left == total ? 0 : max(6, g.size.width * CGFloat(total - left) / CGFloat(total)))
                         }
                     }
@@ -105,20 +111,21 @@ struct HandoffSheet: View {
 
     // MARK: The list
 
-    private func list(_ groups: [HandoffGroup], handoff: Handoff, outside: [UUID: [String]]) -> some View {
+    private func list(_ groups: [HandoffGroup], handoff: Handoff, outside: [UUID: [String]], fits: Bool) -> some View {
         let subjects = subjects(handoff)
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
                 ForEach(groups) { group in
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack {
+                        // With only this project in it, the sheet's title already says whose these are.
+                        if groups.count > 1 { HStack {
                             Text(group.title).font(.headline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                                 .accessibilityAddTraits(.isHeader)
                             Spacer()
                             if let id = group.project, id != projectID {
                                 leaveOut(group.title) { $0.projects.remove(id) }.padding(.trailing, 12)
                             }
-                        }
+                        } }
                         FieldCard {
                             ForEach(Array(group.toReplace.enumerated()), id: \.element.id) { index, entry in
                                 if index > 0 { Divider().padding(.leading, 78) }
@@ -136,6 +143,13 @@ struct HandoffSheet: View {
             .padding(1)   // the cards' hairline edge
         }
         .scrollBounceBehavior(.basedOnSize)
+        // A longer list fades out above the buttons instead of stopping mid-row.
+        .mask {
+            VStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [.black, .black.opacity(fits ? 1 : 0)], startPoint: .top, endPoint: .bottom).frame(height: 28)
+            }
+        }
         .frame(maxHeight: .infinity)
     }
 
