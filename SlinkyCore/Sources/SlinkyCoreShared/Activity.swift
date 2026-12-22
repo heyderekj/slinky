@@ -6,6 +6,8 @@ public struct ActivityEntry: Codable, Identifiable, Hashable, Sendable {
         case copied, codeUsed, ran, exported, xcconfig, requested, guarded, leakFound, pushed, notarized, rotated, imported
         /// Sharing (1.6): sent to people, received from someone, a shared project's members changed.
         case shared, received, members
+        /// A client's things were handed over and removed (2.1).
+        case handedOff
         /// Something a newer Slinky wrote that this one doesn't know: shown plainly instead of failing to open the vault.
         case other
 

@@ -1068,3 +1068,100 @@ struct AppleDeveloperTests {
         #expect(Broker.fileVariable("Push cert=APNS_KEY_PATH") == ("Push cert", "APNS_KEY_PATH"))
     }
 }
+
+@Suite("Handoff")
+struct HandoffTests {
+    private func vault() -> (VaultDocument, Handoff) {
+        var doc = VaultDocument()
+        var stripe = Variable(name: "STRIPE_SECRET_KEY", values: [.local: "sk_test_EXAMPLE1234", .production: "sk_live_EXAMPLE5678"],
+                              note: "EXAMPLE_note")
+        stripe.link = "https://dashboard.stripe.com/EXAMPLE_link"
+        let site = Variable(name: "PUBLIC_SITE_URL", values: [.local: "https://EXAMPLE.test"], isPlain: true)
+        doc.projects = [Project(name: "northwind", variables: [stripe, site]), Project(name: "northwind-blog"), Project(name: "harbor")]
+        doc.keys = [Key(name: "GITHUB_TOKEN", value: "ghp_EXAMPLE_theirs"), Key(name: "MY_OWN_KEY", value: "EXAMPLE_mine")]
+        doc.codeSets = [CodeSet(account: "Vercel", username: "EXAMPLE_user", codes: ["EXAMPLE-1", "EXAMPLE-2"])]
+        var handoff = Handoff(project: doc.projects[0].id)
+        handoff.projects = [doc.projects[1].id]
+        handoff.items = [doc.keys[0].id, doc.codeSets[0].id]
+        handoff.done = [doc.keys[0].id]
+        doc.handoffList = [handoff]
+        return (doc, handoff)
+    }
+
+    @Test("The list has names and services, and nothing private")
+    func listIsNamesOnly() {
+        let (doc, handoff) = vault()
+        let text = HandoffText.make(title: "northwind", groups: doc.handoffGroups(handoff), done: handoff.done, date: "today")
+        #expect(text.contains("[ ] STRIPE_SECRET_KEY (Local, Production)"))
+        #expect(text.contains("Stripe: https://dashboard.stripe.com/apikeys"))
+        #expect(text.contains("[x] GITHUB_TOKEN (Key)"))
+        #expect(text.contains("[ ] Vercel (Recovery codes)"))
+        #expect(text.contains("nothing to replace: PUBLIC_SITE_URL"))
+        // Values, notes, usernames and saved links all contain EXAMPLE here.
+        #expect(!text.contains("EXAMPLE"))
+        #expect(!text.contains("harbor"))
+        #expect(!text.contains("MY_OWN_KEY"))
+        #expect(HandoffText.fileName("a/b:c") == "a-b-c handoff.txt")
+    }
+
+    @Test("Removing a client moves only their things to Recently Deleted")
+    func removing() {
+        var (doc, handoff) = vault()
+        let before = doc
+        #expect(doc.trashHandoff(handoff).count == 4)
+        doc.stampChanges(since: before)
+        #expect(doc.projects.map(\.name) == ["harbor"])
+        #expect(doc.keys.map(\.name) == ["MY_OWN_KEY"])
+        #expect(doc.codeSets.isEmpty)
+        #expect(doc.trashed.count == 4)
+        #expect(doc.removed == nil)
+        // Restoring the project finds its checklist; deleting it for good forgets the checklist.
+        #expect(doc.handoffList.count == 1)
+        let trashed = doc
+        doc.trashed = []
+        doc.stampChanges(since: trashed)
+        #expect(doc.handoffs == nil)
+    }
+
+    @Test("The checklist syncs, newest change first, and opens in the vault format")
+    func syncs() throws {
+        let (doc, handoff) = vault()
+        var other = doc
+        other.handoffList[0].done.insert(doc.projects[0].variables[0].id)
+        other.stampChanges(since: doc, now: handoff.modified.addingTimeInterval(60))
+        #expect(VaultMerge.merge(doc, other).handoffList[0].done.count == 2)
+        #expect(VaultMerge.merge(other, doc).handoffList[0].done.count == 2)
+        #expect(try JSONDecoder().decode(VaultDocument.self, from: JSONEncoder().encode(doc)) == doc)
+    }
+}
+
+@Suite("GitHub Actions")
+struct GitHubActionsTests {
+    @Test func repositories() {
+        #expect(GitHubActions.repository(fromRemote: "https://github.com/heyderekj/slinky.git\n") == "heyderekj/slinky")
+        #expect(GitHubActions.repository(fromRemote: "git@github.com:heyderekj/slinky.git") == "heyderekj/slinky")
+        #expect(GitHubActions.repository(fromRemote: "ssh://git@github.com:22/heyderekj/slinky") == "heyderekj/slinky")
+        #expect(GitHubActions.repository(fromRemote: "https://user:EXAMPLE@git.example.com/team/app.git") == "git.example.com/team/app")
+        #expect(GitHubActions.repository(fromRemote: "/Users/me/app") == nil)
+        #expect(!GitHubActions.isRepository("slinky"))
+        #expect(!GitHubActions.isRepository("--env/x"))
+    }
+
+    @Test func names() {
+        #expect(GitHubActions.acceptsName("STRIPE_SECRET_KEY"))
+        #expect(!GitHubActions.acceptsName("GITHUB_TOKEN"))
+        #expect(!GitHubActions.acceptsName("2FA_KEY"))
+        #expect(!GitHubActions.acceptsName("MY-KEY"))
+    }
+}
+
+@Suite("AI tool settings")
+struct AgentSettingsTests {
+    @Test func projectFiles() {
+        #expect(AgentSettings.tool(forProjectFile: "/Users/me/app/.mcp.json") == "Claude Code")
+        #expect(AgentSettings.tool(forProjectFile: "/Users/me/app/.cursor/mcp.json") == "Cursor")
+        #expect(AgentSettings.tool(forProjectFile: "/Users/me/app/.codex/config.toml") == "Codex")
+        #expect(AgentSettings.tool(forProjectFile: "/Users/me/app/config.toml") == nil)
+        #expect(AgentSettings.tool(forProjectFile: "/Users/me/app/settings.json") == nil)
+    }
+}

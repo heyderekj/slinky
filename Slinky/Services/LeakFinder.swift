@@ -12,6 +12,8 @@ struct LeakFinding: Identifiable, Hashable, Sendable {
         case commit(repo: String, hash: String, project: String)
         /// An AI tool's saved conversation.
         case transcript(tool: String, path: String)
+        /// An AI tool's settings file, for every project or inside one.
+        case settings(tool: String, path: String)
         /// Shell history: one click removes those lines.
         case history(path: String)
 
@@ -30,6 +32,7 @@ struct LeakFinding: Identifiable, Hashable, Sendable {
         case let .projectFile(path, _): return "\(what) \(verb) written in \((path as NSString).lastPathComponent)"
         case let .commit(_, hash, project): return "\(what) \(verb) in a \(project) commit (\(hash))"
         case let .transcript(tool, _): return "\(what) \(verb) in a \(tool) conversation"
+        case let .settings(tool, path): return "\(what) \(verb) in \(tool)'s settings (\((path as NSString).lastPathComponent))"
         case let .history(path): return "\(what) \(verb) in your shell history (\((path as NSString).lastPathComponent))"
         }
     }
@@ -40,6 +43,7 @@ struct LeakFinding: Identifiable, Hashable, Sendable {
         case let .projectFile(_, project): return "In \(project). Take it out, and if it was ever shared, make a new key."
         case .commit: return "Git keeps it even after it's deleted. If this repository was ever pushed, make a new key."
         case .transcript: return "Saved conversations can be read by anything on this Mac. Consider making a new key."
+        case .settings: return "Any app on this Mac can read this file. Take the key out, and if the file was ever shared, make a new key."
         case .history: return "Commands you typed with the value in them. Removing those lines keeps the rest of your history."
         }
     }
@@ -52,7 +56,7 @@ struct LeakFinding: Identifiable, Hashable, Sendable {
 
     var path: String {
         switch place {
-        case let .envFile(p, _), let .projectFile(p, _), let .transcript(_, p), let .history(p): p
+        case let .envFile(p, _), let .projectFile(p, _), let .transcript(_, p), let .settings(_, p), let .history(p): p
         case let .commit(repo, _, _): repo
         }
     }
@@ -74,6 +78,7 @@ nonisolated enum LeakFinder {
             var out: [LeakFinding] = []
             let fm = FileManager.default
             let home = fm.homeDirectoryForCurrentUser
+            var settingsSeen: Set<String> = []
 
             // Linked project folders.
             for project in projects {
@@ -96,6 +101,9 @@ nonisolated enum LeakFinder {
                         let name = url.lastPathComponent
                         if ProjectScan.isEnvFile(name), !ProjectScan.isExample(name) {
                             out.append(LeakFinding(place: .envFile(path: url.path, projectID: project.id), names: names))
+                        } else if let tool = AgentSettings.tool(forProjectFile: url.path) {
+                            settingsSeen.insert(url.path)
+                            out.append(LeakFinding(place: .settings(tool: tool, path: url.path), names: names))
                         } else {
                             out.append(LeakFinding(place: .projectFile(path: url.path, project: project.name), names: names))
                         }
@@ -122,6 +130,16 @@ nonisolated enum LeakFinder {
                           let data = try? Data(contentsOf: url, options: .alwaysMapped) else { continue }
                     let names = LeakScanner.matches(in: data, secrets: secrets)
                     if !names.isEmpty { out.append(LeakFinding(place: .transcript(tool: tool, path: url.path), names: names)) }
+                }
+            }
+
+            // AI tools' settings files, and the copies Slinky made before changing them.
+            for (tool, file) in AgentSettings.homeFiles {
+                for path in [file, file + AgentSettings.backupSuffix] {
+                    let url = home.appendingPathComponent(path)
+                    guard !settingsSeen.contains(url.path), let data = try? Data(contentsOf: url) else { continue }
+                    let names = LeakScanner.matches(in: data, secrets: secrets)
+                    if !names.isEmpty { out.append(LeakFinding(place: .settings(tool: tool, path: url.path), names: names)) }
                 }
             }
 

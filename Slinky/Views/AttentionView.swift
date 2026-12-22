@@ -207,6 +207,7 @@ struct AttentionView: View {
         case .envFile, .projectFile: "doc.text"
         case .commit: "arrow.triangle.branch"
         case .transcript: "bubble.left.and.text.bubble.right"
+        case .settings: "gearshape"
         case .history: "terminal"
         }
     }
@@ -267,7 +268,8 @@ struct HealthCheck: Identifiable {
             if model.leaksChecked == nil { return .notChecked }
             return n == 0 ? .clear : .found(n)
         }
-        let inFiles = leaks.filter { if case .transcript = $0.place { false } else if case .history = $0.place { false } else { true } }.count
+        let inFiles = leaks.filter { switch $0.place { case .envFile, .projectFile, .commit: true; default: false } }.count
+        let inSettings = leaks.filter { if case .settings = $0.place { true } else { false } }.count
         let inChats = leaks.filter { if case .transcript = $0.place { true } else { false } }.count
         let inHistory = leaks.filter { if case .history = $0.place { true } else { false } }.count
         let needs = model.attention
@@ -281,6 +283,8 @@ struct HealthCheck: Identifiable {
                         status: projects == 0 ? .nothingToCheck : leakStatus(inFiles), section: .leaks),
             HealthCheck(id: "chats", symbol: "bubble.left.and.text.bubble.right", title: "AI conversations",
                         scope: "Claude Code, Codex and Cursor", status: leakStatus(inChats), section: .leaks),
+            HealthCheck(id: "settings", symbol: "gearshape", title: "AI tool settings",
+                        scope: "Claude, Cursor and Codex", status: leakStatus(inSettings), section: .leaks),
             HealthCheck(id: "shell", symbol: "terminal", title: "Shell history",
                         scope: "zsh, bash and fish", status: leakStatus(inHistory), section: .leaks),
             HealthCheck(id: "expiring", symbol: "calendar.badge.clock", title: "Expiring keys",
@@ -371,7 +375,7 @@ private struct HealthSummary: View {
     }
 
     private func subline(issues: Int) -> String {
-        if model.checkingLeaks { return "Looking for copies of your saved values in your projects, their git history, AI conversations and shell history." }
+        if model.checkingLeaks { return "Looking for copies of your saved values in your projects, their git history, AI conversations and settings, and shell history." }
         if issues > 0 { return "Each one below says why it matters and what to do." }
         return "Slinky looks for copies of your saved values left in files, and for anything that needs you, like a key about to expire."
     }

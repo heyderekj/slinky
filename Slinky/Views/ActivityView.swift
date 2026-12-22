@@ -127,6 +127,7 @@ struct ActivityView: View {
         case .shared: return Text("\(who) shared ") + n + Text(e.detail.isEmpty ? "" : " with \(e.detail)")
         case .received: return Text("\(who) shared ") + n + Text(" with you")
         case .members: return Text("\(who) changed who's in ") + n
+        case .handedOff: return Text("\(who) handed off ") + n + Text(" and removed it")
         case .other: return n
         }
     }
@@ -148,6 +149,7 @@ struct ActivityView: View {
         case .shared: "person.2"
         case .received: "tray.and.arrow.down"
         case .members: "person.2.badge.gearshape"
+        case .handedOff: "shippingbox"
         case .other: "clock"
         }
     }

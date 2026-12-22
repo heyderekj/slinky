@@ -42,7 +42,7 @@ struct HelpView: View {
             "Activity (the clock at the bottom of the sidebar) shows what was copied, used or imported, when, and by whom. Names only.",
         ]),
         Topic(symbol: "heart.text.square", title: "Health", body: [
-            "Slinky looks for exact copies of your saved values in linked projects and their git history, AI tools' saved conversations, and your shell history. It reads them on this Mac and reports names and places only.",
+            "Slinky looks for exact copies of your saved values in linked projects and their git history, AI tools' saved conversations and settings files (Claude, Cursor and Codex), and your shell history. It reads them on this Mac and reports names and places only.",
             "A .env in a project can move into Slinky in one click: its variables are saved, a .env.example with names only is written, and the file goes to the Trash. History lines with a value can be removed.",
             "Stop Commits with Secrets, in a project's Import menu, checks each commit for saved values before it's made.",
             "Make New Key on GitHub… opens the page where you make keys, and Edit to paste the new one. The old one waits in Recently Deleted, and projects using it get the new one.",
@@ -53,8 +53,15 @@ struct HelpView: View {
             "App-specific passwords (for notarization) are recognised when you paste them.",
         ]),
         Topic(symbol: "icloud.and.arrow.up", title: "Sending to your host", body: [
-            "Share › Send to Host… in a project sends its variables to Vercel, Netlify, Cloudflare or Fly through their own command-line tools, signed in as you. You see the names first, and Touch ID confirms it.",
+            "Share › Send to Host… in a project sends its variables to Vercel, Netlify, Cloudflare, Fly or GitHub Actions through their own command-line tools, signed in as you. You see the names first, and Touch ID confirms it.",
             "Compare shows which names the host has and Slinky doesn't, and the other way round. Never values.",
+            "GitHub Actions uses GitHub's gh tool. Slinky fills in the repository from your project folder, and saves each variable as a secret for the whole repository, or for one of its environments if you name it.",
+        ]),
+        Topic(symbol: "shippingbox", title: "Handing off to a client", body: [
+            "When a project ends, choose Share › Hand Off to Client… in it. Add any other projects, keys or codes that belong to the same client.",
+            "Copy List or Save List… makes a plain list to send: each name, the service it's for, and the page for making a new one. It never includes a value, a note or a username.",
+            "Check off each key once it's been replaced. Slinky keeps your place, so you can come back to it. If the same key is also used in something that isn't theirs, Slinky says where.",
+            "Remove from Slinky… moves everything on the list to Recently Deleted, with Undo. It doesn't turn off any keys, and it doesn't change files in the project folder, hosts, or backups you already made.",
         ]),
         Topic(symbol: "square.and.arrow.down.on.square", title: "Importing", body: [
             "Bring keys over from another app with File › Import… (⇧⌘I), or drop the export on the window. Slinky reads a .1pux export from 1Password, a CSV from Apple Passwords, Bitwarden, LastPass, KeePass or a spreadsheet of keys, or a text file of codes or KEY=value lines.",

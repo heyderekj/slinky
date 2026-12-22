@@ -17,6 +17,7 @@ struct ProjectView: View {
     @State private var dropTargeted = false
     @State private var pushing = false
     @State private var teaming = false
+    @State private var handingOff = false
 
     /// A row in the list: a saved variable, or a name .env.example expects.
     enum ProjectRow: Hashable { case variable(UUID), missing(String) }
@@ -88,10 +89,11 @@ struct ProjectView: View {
                             Divider()
                             Button("Send to Host…") { pushing = true }
                                 .disabled(project.variables.isEmpty)
+                            Button("Hand Off to Client…") { handingOff = true }
                         } label: {
                             Label("Share", systemImage: "square.and.arrow.up")
                         }
-                        .help("Share with people, keep the project in step with a team, or send it to a host")
+                        .help("Share with people, keep the project in step with a team, send it to a host, or hand it over to a client")
                     }
                     AddItemButton()
                 }
@@ -103,6 +105,7 @@ struct ProjectView: View {
                 }
             }
             .sheet(isPresented: $pushing) { HostPushSheet(projectID: projectID) }
+            .sheet(isPresented: $handingOff) { HandoffSheet(projectID: projectID) }
             .sheet(isPresented: $teaming) { SharedProjectSheet(projectID: projectID) }
             .detailsPane(isPresented: $showInspector) {
                 inspector(project)

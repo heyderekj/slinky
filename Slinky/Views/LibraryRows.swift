@@ -695,6 +695,7 @@ struct UsageSection: View {
         case .shared: return "shared by \(who)" + (e.detail.isEmpty ? "" : " with \(e.detail)")
         case .received: return "shared with you by \(who)"
         case .members: return "sharing changed by \(who)"
+        case .handedOff: return "handed off by \(who)"
         case .other: return "used"
         }
     }
