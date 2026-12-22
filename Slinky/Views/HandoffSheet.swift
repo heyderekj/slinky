@@ -44,7 +44,7 @@ struct HandoffSheet: View {
             .dialogButtons()
         }
         .padding(22)
-        .frame(width: 600, height: min(600, 380 + CGFloat(keys.count) * 48))
+        .frame(width: 600, height: min(600, 310 + CGFloat(keys.count) * 48))
         .onExitCommand { dismiss() }
         .confirmationDialog("Remove \(project?.name ?? "this client") from Slinky?", isPresented: $confirmRemove) {
             Button("Remove", role: .destructive) {

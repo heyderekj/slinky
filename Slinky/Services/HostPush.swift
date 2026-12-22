@@ -188,7 +188,10 @@ nonisolated enum HostPush {
         p.standardOutput = output
         p.standardError = output
         do { try p.run() } catch { return (-1, "Couldn't run \(tool).") }
-        if let stdin { input.fileHandleForWriting.write(Data(stdin.utf8)) }
+        // A tool that quits before reading (not signed in, say) closes the pipe. That should be its error to show,
+        // not a signal that ends Slinky.
+        _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+        if let stdin { try? input.fileHandleForWriting.write(contentsOf: Data(stdin.utf8)) }
         try? input.fileHandleForWriting.close()
         let data = output.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
