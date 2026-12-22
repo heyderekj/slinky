@@ -1,6 +1,6 @@
 cask "slinky" do
-  version "2.0.2"
-  sha256 "86dd997a6e44b57b33597abcffb336d9edd5c611a29b4df620f894a04b81994b"
+  version "2.1.0"
+  sha256 "92123f909a018dc816ce5d7c41a07f1bb097f9d39f1c3d75f77c1c8405f0dbd4"
 
   url "https://github.com/heyderekj/slinky/releases/download/v#{version}/Slinky-#{version}.zip"
   name "Slinky"

@@ -1,7 +1,7 @@
 {
-  "version": "2.0.2",
-  "dmg": "https://github.com/heyderekj/slinky/releases/download/v2.0.2/Slinky-2.0.2.dmg",
-  "zip": "https://github.com/heyderekj/slinky/releases/download/v2.0.2/Slinky-2.0.2.zip",
+  "version": "2.1.0",
+  "dmg": "https://github.com/heyderekj/slinky/releases/download/v2.1.0/Slinky-2.1.0.dmg",
+  "zip": "https://github.com/heyderekj/slinky/releases/download/v2.1.0/Slinky-2.1.0.zip",
   "sizeMB": 6,
   "minOS": "macOS 15 Sequoia"
 }
