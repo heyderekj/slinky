@@ -15,8 +15,8 @@ struct ActivityView: View {
     var body: some View {
         Group {
             if model.document.log.isEmpty {
-                ContentUnavailableView("No Activity Yet", systemImage: "clock.arrow.circlepath",
-                                       description: Text("Copies, runs and agent requests show up here, by name."))
+                EmptyState(symbol: "clock.arrow.circlepath", title: "No activity yet", message: "Copies, runs and agent requests show up here, by name.")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List {
                     ForEach(days, id: \.0) { day, entries in
@@ -79,11 +79,12 @@ struct ActivityView: View {
             .layoutPriority(1)
             Spacer(minLength: 8)
             Text(e.date.formatted(date: .omitted, time: .shortened))
-                .font(.callout).foregroundStyle(.tertiary).monospacedDigit()
+                .font(.callout).foregroundStyle(.secondary).monospacedDigit()
                 .padding(.top, 7)
                 .fixedSize()
         }
         .padding(.vertical, 8)
+        .rowSeparatorAtName()
         // Click a line to go to what it's about.
         .contentShape(.rect)
         .onTapGesture { if !model.reveal(e) { model.show("That item isn't in Slinky any more.", style: .info) } }

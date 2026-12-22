@@ -203,7 +203,7 @@ struct QuickAccessView: View {
                         copy(current, asLine: press.modifiers.contains(.command))
                         return .handled
                     }
-                Text("⌥⌘K").font(.caption).foregroundStyle(.tertiary)
+                Text("⌥⌘K").font(.caption).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 18)
             .padding(.vertical, 16)

@@ -11,8 +11,8 @@ struct RecentlyDeletedView: View {
         let entries = model.document.trashed
         Group {
             if entries.isEmpty {
-                ContentUnavailableView("Nothing here", systemImage: "trash",
-                                       description: Text("Things you delete wait here for 30 days, so you can put them back."))
+                EmptyState(symbol: "trash", title: "Nothing here", message: "Things you delete wait here for 30 days, so you can put them back.")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List {
                     ForEach(entries) { entry in row(entry) }
@@ -72,6 +72,7 @@ struct RecentlyDeletedView: View {
                 .fixedSize()
         }
         .padding(.vertical, 6)
+        .rowSeparatorAtName()
         .contextMenu {
             Button("Restore") { model.restore(entry.id) }
             Divider()

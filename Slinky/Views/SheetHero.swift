@@ -2,10 +2,11 @@ import SwiftUI
 
 /// The top of a sheet that sends a project somewhere: the project's own icon, a short dotted path, and where it's
 /// going, over a soft wash of glacier that fades into the sheet. Edge to edge, so the sheet pads itself below it.
-struct SheetHero<Destination: View>: View {
-    let project: String
+struct SheetHero<Source: View, Destination: View>: View {
     let title: String
     let detail: String
+    /// Where it starts: the project's icon, unless the sheet isn't about one.
+    @ViewBuilder var source: Source
     @ViewBuilder var destination: Destination
     /// A sheet on Tahoe keeps a title bar's height clear at its top, even with no title bar.
     @State private var topInset: CGFloat = 0
@@ -16,7 +17,7 @@ struct SheetHero<Destination: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                Monogram(text: project, size: 52)
+                source.frame(width: 52, height: 52)
                 HStack(spacing: 6) {
                     ForEach(0..<5, id: \.self) { i in
                         Circle().fill(Color.glacierInk.opacity(0.25 + Double(i) * 0.17)).frame(width: 5, height: 5)
@@ -48,6 +49,45 @@ struct SheetHero<Destination: View>: View {
                 .ignoresSafeArea(.container, edges: .top)
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
+    }
+}
+
+extension SheetHero where Source == Monogram {
+    init(project: String, title: String, detail: String, @ViewBuilder destination: () -> Destination) {
+        self.init(title: title, detail: detail, source: { Monogram(text: project, size: 52) }, destination: destination)
+    }
+}
+
+/// How far along a sheet's list is: the count, and a bar that fills as things are checked off.
+struct SheetProgress: View {
+    let done: Int
+    let total: Int
+    let word: String
+    let allDone: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 6) {
+                if total > 0, done == total {
+                    Image(systemName: "checkmark.circle").foregroundStyle(Color.done).drawOnTransition()
+                }
+                Text(total > 0 && done == total ? allDone : "\(done) of \(total) \(word)")
+                    .font(.headline)
+                    .monospacedDigit()
+                    .contentTransition(.numericText(value: Double(done)))
+            }
+            Capsule().fill(Color.secondary.opacity(0.14))
+                .overlay(alignment: .leading) {
+                    GeometryReader { g in
+                        Capsule().fill(Color.accentColor)
+                            .frame(width: done == 0 || total == 0 ? 0 : max(6, g.size.width * CGFloat(done) / CGFloat(total)))
+                    }
+                }
+                .frame(height: 6)
+                .accessibilityHidden(true)
+        }
+        .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: done)
     }
 }
 

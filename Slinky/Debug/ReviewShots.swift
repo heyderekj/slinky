@@ -40,8 +40,8 @@ enum ReviewShots {
         let view: @MainActor (AppModel) -> AnyView
     }
 
-    private static func root(_ name: String, _ fixture: DemoFixture = .demo, _ setup: @escaping @MainActor (AppModel) -> Void = { _ in }) -> Shot {
-        Shot(name: name, fixture: fixture, setup: setup) { _ in
+    private static func root(_ name: String, _ fixture: DemoFixture = .demo, size: CGSize = CGSize(width: 1100, height: 680), _ setup: @escaping @MainActor (AppModel) -> Void = { _ in }) -> Shot {
+        Shot(name: name, fixture: fixture, size: size, setup: setup) { _ in
             AnyView(RootView().toolbarBackgroundVisibility(.hidden, for: .windowToolbar).containerBackground(Color.surface, for: .window))
         }
     }
@@ -69,6 +69,9 @@ enum ReviewShots {
             root("library-codes") { m in m.selection = .library(.codes); m.librarySelection = m.document.codeSets.first.map { .codes($0.id) } },
             root("library-recovery") { m in m.selection = .library(.recoveryKeys); m.librarySelection = m.document.kept.first.map { .kept($0.id) } },
             root("library-nothing-selected"),
+            root("library-small", .worst, size: CGSize(width: 880, height: 560)) { m in m.librarySelection = m.document.keys.first.map { .key($0.id) } },
+            root("codes-low", .worst) { m in m.selection = .library(.codes); m.librarySelection = m.document.codeSets.dropFirst().first.map { .codes($0.id) } },
+            root("project-small", size: CGSize(width: 880, height: 560)) { m in m.selection = m.document.projects.first.map { .project($0.id) } },
             root("project") { m in
                 m.selection = m.document.projects.first.map { .project($0.id) }
                 m.revealVariable = (m.document.projects.first?.variables.first?.id, .local)

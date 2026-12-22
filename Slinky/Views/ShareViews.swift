@@ -349,35 +349,48 @@ struct SharedProjectSheet: View {
     private var project: Project? { model.document.projects.first { $0.id == projectID } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(spacing: 0) {
             if let project, let sharing = project.sharing {
-                members(project, sharing)
+                SheetHero(project: project.name, title: "People in \(project.name)", detail: "Changes anyone makes reach everyone here.") {
+                    SymbolTile(symbol: "person.2")
+                }
+                members(project, sharing).padding(.horizontal, 22).padding(.top, 6).padding(.bottom, 22)
             } else {
-                start
+                SheetHero(project: project?.name ?? "", title: "Share \(project?.name ?? "") with Your Team",
+                          detail: "Everyone you pick gets its variables, and changes anyone makes reach everyone. Slinky keeps an encrypted file in a folder your team already shares, and your sync service moves it. Slinky sends nothing anywhere itself.") {
+                    SymbolTile(symbol: "person.2")
+                }
+                start.padding(.horizontal, 22).padding(.top, 6).padding(.bottom, 22)
             }
         }
-        .padding(22)
         .frame(width: 540)
-        .frame(minHeight: 420)
+    }
+
+    /// The team folder, as a card: what it is, where it is, and its button at the right edge.
+    private func folderCard<Actions: View>(_ detail: String, @ViewBuilder _ actions: () -> Actions) -> some View {
+        FieldCard {
+            HStack(spacing: 10) {
+                SheetRowIcon(subject: nil, symbol: "folder")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Team folder").fontWeight(.medium)
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).help(detail)
+                }
+                Spacer(minLength: 8)
+                actions()
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+        }
     }
 
     // Not shared yet: pick people and the team's folder.
     private var start: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Share \(project?.name ?? "") with Your Team").font(.title3.weight(.semibold))
-            Text("Everyone you pick gets the project's variables, and changes anyone makes reach everyone. Slinky keeps an encrypted file in a folder your team already shares, like a shared iCloud Drive or Dropbox folder, and your sync service moves it. Slinky sends nothing anywhere itself.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             PeoplePicker(chosen: $chosen)
-            LabeledContent("Team folder") {
-                HStack {
-                    Text(folder.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? "None chosen")
-                        .font(.callout.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
-                    Button("Choose…", action: chooseFolder)
-                }
+            folderCard(folder.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? "Like a shared folder in iCloud Drive or Dropbox") {
+                Button(folder == nil ? "Choose…" : "Change…", action: chooseFolder)
             }
             Text("Each person can open it only on Macs whose cards you added. Folders you linked stay on this Mac. Anyone with the folder can delete or replace the file, so keep a backup of your vault.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
             HStack {
                 if working { ProgressView().controlSize(.small) }
                 Spacer()
@@ -402,7 +415,6 @@ struct SharedProjectSheet: View {
     // Shared: who's in it, the folder, adding and removing.
     private func members(_ project: Project, _ sharing: ProjectSharing) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("People in \(project.name)").font(.title3.weight(.semibold))
             if let problem = sync.problems[projectID] {
                 Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Color.attention).font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
@@ -410,24 +422,33 @@ struct SharedProjectSheet: View {
             if sync.needsNewKey.contains(projectID) {
                 Button("Open with Touch ID") { Task { await sync.takeNewKey(projectID) } }.glassProminentButton()
             }
-            List {
-                ForEach(sharing.members, id: \.self) { member in
-                    memberRow(member, sharing: sharing)
+            FieldCard {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(Array(sharing.members.enumerated()), id: \.element) { index, member in
+                            if index > 0 { Divider().padding(.leading, 52) }
+                            memberRow(member, sharing: sharing)
+                        }
+                    }
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                // As tall as the people in it, up to five rows.
+                .frame(height: min(CGFloat(sharing.members.count) * 47, 235))
             }
-            .frame(minHeight: 150)
             if adding {
                 PeoplePicker(chosen: $chosen, excluding: Set(model.document.people.filter { p in sharing.members.contains { m in m.cards.contains(where: p.has) } }.map(\.id)))
                 HStack {
                     Spacer()
-                    Button("Cancel") { adding = false; chosen = [] }
+                    Button("Cancel") { adding = false; chosen = [] }.glassButton()
                     Button("Add") {
                         Task { await sync.addPeople(chosen, to: projectID); chosen = []; adding = false }
                     }
+                    .glassButton()
                     .disabled(chosen.isEmpty)
                 }
             }
-            LabeledContent("Team folder") {
+            folderCard(sync.fileURL(for: project).map { ($0.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath }
+                       ?? "Choose where it is on this Mac") {
                 if let url = sync.fileURL(for: project) {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
                 } else {
@@ -443,9 +464,9 @@ struct SharedProjectSheet: View {
             Text("Removing someone makes a new key for everyone else. They keep what they already saw, so Slinky lists the keys to replace.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
-                Button("Stop Following on This Mac", role: .destructive) { sync.stopSharing(projectID); dismiss() }
+                Button("Stop Following on This Mac", role: .destructive) { sync.stopSharing(projectID); dismiss() }.glassButton()
                 Spacer()
-                Button("Add People…") { adding = true }.disabled(adding)
+                Button("Add People…") { adding = true }.glassButton().disabled(adding)
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction).glassProminentButton()
             }
             .dialogButtons()
@@ -456,7 +477,8 @@ struct SharedProjectSheet: View {
         let isMe = model.myCard.map(member.has) ?? false
         let person = model.document.people.first { p in member.cards.contains(where: p.has) }
         let newMacs = person.map { p in p.cards.filter { !member.has($0) } } ?? []
-        return HStack(spacing: 8) {
+        return HStack(spacing: 10) {
+            Monogram(text: member.name, size: 28)
             Text(member.name + (isMe ? " (you)" : "")).fontWeight(.medium)
             if member.cards.count > 1 { Text("\(member.cards.count) Macs").foregroundStyle(.secondary) }
             Spacer()
@@ -467,6 +489,8 @@ struct SharedProjectSheet: View {
                 Button("Remove", role: .destructive) { Task { await sync.remove(member, from: projectID) } }.controlSize(.small)
             }
         }
+        .padding(.horizontal, 14)
+        .frame(height: 46)
     }
 
     private func chooseFolder() {
@@ -490,38 +514,61 @@ struct RotationChecklistSheet: View {
     private var variables: [Variable] { project?.variables.filter { checklist.variables.contains($0.id) } ?? [] }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Make New Keys").font(.title3.weight(.semibold))
-            Text("\(checklist.person) could see these \(variables.count == 1 ? "key" : "\(variables.count) keys") in \(project?.name ?? "the project"). Removing them can't make anyone forget what they saw, so make new ones on each service and paste them in. Everyone in the project gets the new values.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            List(variables) { variable in
-                HStack {
-                    Toggle(isOn: Binding(get: { done.contains(variable.id) }, set: { if $0 { done.insert(variable.id) } else { done.remove(variable.id) } })) {
-                        Text(variable.name).font(.body.monospaced())
+        let keys = counted(variables.count, "key")
+        VStack(spacing: 0) {
+            SheetHero(project: project?.name ?? "", title: "Make New Keys",
+                      detail: "\(checklist.person) could see \(keys) in \(project?.name ?? "the project") and keeps what they saw. Make new ones on each service and paste them in. Everyone in the project gets the new values.") {
+                SymbolTile(symbol: "key")
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                SheetProgress(done: variables.filter { done.contains($0.id) }.count, total: variables.count, word: "replaced", allDone: "Every key is replaced")
+                FieldCard {
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(variables.enumerated()), id: \.element.id) { index, variable in
+                                if index > 0 { Divider().padding(.leading, 78) }
+                                row(variable)
+                            }
+                        }
                     }
-                    .toggleStyle(.checkbox)
-                    Spacer()
-                    if let url = model.rotationURL(for: variable.iconSubject) {
-                        Button("Open Key Page") { NSWorkspace.shared.open(url) }.controlSize(.small)
-                    }
-                    Button("Paste New Value") {
-                        model.selection = .project(checklist.projectID)
-                        model.revealVariable = (variable.id, .local)
-                    }
-                    .controlSize(.small)
+                    .scrollBounceBehavior(.basedOnSize)
+                    // As tall as the keys in it, up to seven rows.
+                    .frame(height: min(CGFloat(variables.count) * 47, 329))
                 }
+                HStack {
+                    Spacer()
+                    Button(done.count == variables.count ? "Done" : "Later") { SharedProjects.shared.checklist = nil }
+                        .keyboardShortcut(.defaultAction).glassProminentButton()
+                }
+                .dialogButtons()
             }
-            .frame(minHeight: 180)
-            HStack {
-                Text("\(done.count) of \(variables.count) done").foregroundStyle(.secondary)
-                Spacer()
-                Button(done.count == variables.count ? "Done" : "Later") { SharedProjects.shared.checklist = nil }
-                    .keyboardShortcut(.defaultAction).glassProminentButton()
-            }
-            .dialogButtons()
+            .padding(.horizontal, 22)
+            .padding(.top, 8)
+            .padding(.bottom, 22)
         }
-        .padding(22)
-        .frame(width: 560, height: 480)
+        .frame(width: 580)
+    }
+
+    private func row(_ variable: Variable) -> some View {
+        HStack(spacing: 10) {
+            Toggle("\(variable.name) is replaced", isOn: Binding(get: { done.contains(variable.id) }, set: { if $0 { done.insert(variable.id) } else { done.remove(variable.id) } }))
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+            SheetRowIcon(subject: variable.iconSubject, symbol: "key")
+            Text(variable.name).font(.body.monospaced().weight(.semibold)).lineLimit(1).truncationMode(.middle).help(variable.name)
+            Spacer(minLength: 8)
+            if let url = model.rotationURL(for: variable.iconSubject) {
+                Button("Open Key Page") { NSWorkspace.shared.open(url) }.controlSize(.small)
+            }
+            Button("Paste New Value") {
+                model.selection = .project(checklist.projectID)
+                model.revealVariable = (variable.id, .local)
+            }
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 46)
+        .opacity(done.contains(variable.id) ? 0.6 : 1)
     }
 }
 

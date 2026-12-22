@@ -132,31 +132,28 @@ struct ProjectView: View {
     private func subtitle(_ p: Project) -> String {
         let secrets = p.variables.filter { !$0.isPlain }.count
         // Short: a long subtitle widens the content column and squeezes the sidebar. The folder is in the bar.
-        var parts = [counted(p.variables.count, "variable"), counted(secrets, "secret")]
+        var parts = [counted(p.variables.count, "variable")]
+        // The secrets give way when there's something more useful to say.
+        if p.missing.isEmpty, p.sharing == nil, secrets > 0 { parts.append(counted(secrets, "secret")) }
         if !p.missing.isEmpty { parts.append("\(p.missing.count) missing") }
         if let sharing = p.sharing {
             let others = sharing.members.filter { m in !(model.myCard.map(m.has) ?? false) }.map(\.name)
-            parts.append(others.isEmpty ? "Shared" : "Shared with \(others.count == 1 ? others[0] : counted(others.count, "person"))")
+            parts.append(others.isEmpty ? "Shared" : "Shared with \(others.count == 1 ? others[0] : counted(others.count, "person", "people"))")
         }
         return parts.joined(separator: " · ")
     }
 
     private func emptyProject(_ p: Project) -> some View {
-        VStack(spacing: 12) {
+        EmptyState(title: "Import a .env file",
+                   message: "Drop a .env file here, or choose one. Slinky stores each variable encrypted and separates secrets from public settings.") {
             // What a project holds, its example values turning into dots, the way a pasted value does.
             EnvPreview(masks: true, fontSize: 12)
                 .padding(.horizontal, 14).padding(.vertical, 10)
-                .background(Color.paper.opacity(0.6), in: .rect(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.secondary.opacity(0.14), lineWidth: 1))
-                .padding(.bottom, 4)
-            Text("Import a .env file").font(.title3.weight(.semibold))
-            Text("Drop a .env file here, or choose one. Slinky stores each variable encrypted and separates secrets from public settings.")
-                .foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 380)
-            HStack {
-                Button("Import .env File…") { pickEnvFile(p) }
-                Button("Add Variable…") { model.openAddItem(project: projectID) }
-            }
-            .glassButton()
+                .background(Color.paper, in: .rect(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.glacierInk.opacity(0.28), lineWidth: 1))
+        } actions: {
+            Button("Import .env File…") { pickEnvFile(p) }
+            Button("Add Variable…") { model.openAddItem(project: projectID) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -260,7 +257,7 @@ struct ProjectView: View {
     private func groupTitle(_ text: String, note: String? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(text).font(.headline).foregroundStyle(.secondary)
-            if let note { Text(note).font(.caption).foregroundStyle(.tertiary).lineLimit(1) }
+            if let note { Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
         }
         .padding(.top, 6)
         .selectionDisabled()
@@ -485,7 +482,7 @@ struct VariableRow: View {
                       subtitle: subtitle(value), peek: value.map(peek),
                       plainSymbol: known ? nil : (variable.isPlain ? "textformat" : "key.fill")) {
             if live { Chip(text: "live", style: .live) }
-            EnvDots(variable: variable, current: env)
+            EnvNote(variable: variable, current: env)
         } action: {
             CopyButton { if let value { model.copy(value, label: variable.name) } }
                 .disabled(value == nil)
@@ -506,34 +503,30 @@ struct VariableRow: View {
     }
 }
 
-/// Which environments a variable is set in: Local, Preview, Production, left to right. The one you're looking at
-/// is the strongest; an empty ring means not set there.
-struct EnvDots: View {
+/// Where a variable is missing, in words: "Only in Local", "Not in Preview". Nothing when it's set everywhere, or
+/// when the row's second line already says it isn't set in the environment that's showing.
+struct EnvNote: View {
     let variable: Variable
     let current: AppEnvironment
     @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
-        let onHighlight = prominence == .increased
-        HStack(spacing: 3) {
-            ForEach(AppEnvironment.allCases) { e in
-                let set = variable.value(in: e) != nil
-                let tint: Color = onHighlight ? .white : .accentColor
-                Circle()
-                    .fill(set ? tint.opacity(e == current ? 1 : 0.4) : .clear)
-                    .overlay(Circle().strokeBorder(set ? .clear : (onHighlight ? Color.white.opacity(0.6) : Color.secondary.opacity(0.5)), lineWidth: 1))
-                    .frame(width: 6, height: 6)
-            }
+        if let text {
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(prominence == .increased ? Color.onAccent : Color.secondary)
+                .lineLimit(1)
+                .fixedSize()
         }
-        .help(help)
-        .accessibilityLabel(help)
     }
 
-    private var help: String {
-        let set = AppEnvironment.allCases.filter { variable.value(in: $0) != nil }.map(\.title)
-        if set.count == AppEnvironment.allCases.count { return "Set for every environment" }
-        if set.isEmpty { return "Not set anywhere" }
-        return "Set for " + set.formatted(.list(type: .and))
+    private var text: String? {
+        let set = AppEnvironment.allCases.filter { variable.value(in: $0) != nil }
+        let missing = AppEnvironment.allCases.filter { variable.value(in: $0) == nil }
+        if missing.isEmpty || set.isEmpty { return nil }
+        if set.count == 1 { return "Only in \(set[0].title)" }
+        let others = missing.filter { $0 != current }
+        return others.isEmpty ? nil : "Not in " + others.map(\.title).formatted(.list(type: .or))
     }
 }
 
@@ -548,14 +541,12 @@ struct MissingRow: View {
                 .strokeBorder(Color.attention.opacity(0.7), style: StrokeStyle(lineWidth: 1.2, dash: [3, 2.5]))
                 .frame(width: 32, height: 32)
                 .overlay(Image(systemName: "plus").font(.callout.weight(.semibold)).foregroundStyle(Color.attention))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name)
-                    .font(.body.monospaced().weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1).truncationMode(.middle)
-                Text("Not saved in Slinky yet").font(.subheadline).foregroundStyle(.tertiary)
-            }
-            .layoutPriority(1)
+            // Just the name: the group's title already says what missing means.
+            Text(name)
+                .font(.body.monospaced().weight(.semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1).truncationMode(.middle)
+                .layoutPriority(1)
             Spacer(minLength: 8)
             Button("Add…", action: add)
                 .buttonStyle(.borderless)
@@ -563,6 +554,7 @@ struct MissingRow: View {
                 .fixedSize()
         }
         .padding(.vertical, 6)
+        .rowSeparatorAtName()
     }
 }
 
@@ -727,7 +719,7 @@ struct VariableInspector: View {
                         model.setValue(local, variable: variable.id, in: projectID, env: editEnv)
                         editing = false
                     }
-                    .buttonStyle(.link)
+                    .textLink()
                 }
                 HStack {
                     if variable.value(in: editEnv) != nil {

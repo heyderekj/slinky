@@ -340,9 +340,9 @@ footer a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .mac__lights i:nth-child(3) { background: #28c840; }
 /* The sidebar's tiles: a 2×3 grid, a colored circle, the count and the name. The selected one fills with its color. */
 .mac__tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 2px 0 4px; }
-.sbtile { --tc: #0b7f8f; --tt: #80e3f2; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 6px 4px; padding: 8px; border-radius: 10px; background: color-mix(in oklch, var(--app-text) 5.5%, transparent); cursor: default; transition: background var(--t-ui); }
+.sbtile { --tc: #0b7f8f; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 6px 4px; padding: 8px; border-radius: 10px; background: color-mix(in oklch, var(--app-text) 5.5%, transparent); cursor: default; transition: background var(--t-ui); }
 .sbtile:hover { background: color-mix(in oklch, var(--app-text) 9%, transparent); }
-.sbtile__circle { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(var(--tt), var(--tc)); }
+.sbtile__circle { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: color-mix(in oklch, var(--app-text) 72%, transparent); background: color-mix(in oklch, var(--app-text) 9%, transparent); }
 .sbtile__circle svg { width: 12px; height: 12px; }
 .sbtile__count { justify-self: end; font-size: 11px; font-weight: 600; color: var(--app-secondary); font-variant-numeric: tabular-nums; }
 .sbtile__count.is-needs { color: var(--app-health); }
@@ -350,12 +350,6 @@ footer a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .sbtile.is-on { background: var(--tc); color: #fff; }
 .sbtile.is-on .sbtile__circle { background: #fff; color: var(--tc); }
 .sbtile.is-on .sbtile__count { color: rgb(255 255 255 / 0.85); }
-.sbtile--glacier { --tt: #80e3f2; --tc: #0b7f8f; }
-.sbtile--sky { --tt: #8cc2fa; --tc: #296bd6; }
-.sbtile--mint { --tt: #8feba8; --tc: #148057; }
-.sbtile--violet { --tt: #cca3ff; --tc: #7a42d6; }
-.sbtile--pink { --tt: #ffa3cc; --tc: #cc387a; }
-.sbtile--slate { --tt: #b8c7d4; --tc: #61707f; }
 .mac__row { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 8px; font-size: 13.5px; }
 .mac__row svg { width: 16px; height: 16px; color: var(--brand); flex: none; }
 .mac__row .count { margin-left: auto; color: var(--app-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }

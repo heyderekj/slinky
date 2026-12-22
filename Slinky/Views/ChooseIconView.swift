@@ -66,7 +66,7 @@ struct ChooseIconView: View {
             }
             Divider()
             HStack {
-                Text("Logos belong to their owners.").font(.caption).foregroundStyle(.tertiary)
+                Text("Logos belong to their owners.").font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction).glassProminentButton().dialogButtons()
             }

@@ -345,7 +345,7 @@ struct UpdateBanner: View {
                     .controlSize(.small)
                     .disabled(updater.installState == .downloading || updater.installState == .installing)
                 if let url = updater.releaseURL {
-                    Link("What's New", destination: url).font(.caption)
+                    Link("What's New", destination: url).font(.caption).foregroundStyle(Color.glacierInk)
                 }
             }
         }
@@ -400,7 +400,7 @@ struct ProjectsEmptyCard: View {
 
             Text("Drop a project folder or .env file here.")
                 .font(.caption)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .lineLimit(nil)
                 .fixedSize(horizontal: false, vertical: true)
         }
