@@ -213,7 +213,10 @@ struct SidebarView: View {
                     }
                 }
         }
-        .badge(missing > 0 ? Text("\(missing) missing").foregroundStyle(Color.attention) : Text("\(project.variables.count)"))
+        // Amber on its own; the system's color on the selected row, where amber on the cyan is hard to read.
+        .badge(missing == 0 ? Text("\(project.variables.count)")
+               : model.selection == .project(project.id) ? Text("\(missing) missing")
+               : Text("\(missing) missing").foregroundStyle(Color.attention))
         .tag(SidebarItem.project(project.id))
         .listRowBackground(dropTarget == project.id ? RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(0.18)) : nil)
         .help(missing > 0 ? "\(project.name) is missing \(counted(missing, "variable"))" : "Drop a .env file or the project folder here to update it")
@@ -345,7 +348,7 @@ struct UpdateBanner: View {
                     .controlSize(.small)
                     .disabled(updater.installState == .downloading || updater.installState == .installing)
                 if let url = updater.releaseURL {
-                    Link("What's New", destination: url).font(.caption)
+                    Link("What's New", destination: url).font(.caption).foregroundStyle(Color.glacierInk)
                 }
             }
         }
@@ -400,7 +403,7 @@ struct ProjectsEmptyCard: View {
 
             Text("Drop a project folder or .env file here.")
                 .font(.caption)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .lineLimit(nil)
                 .fixedSize(horizontal: false, vertical: true)
         }

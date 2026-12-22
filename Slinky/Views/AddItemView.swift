@@ -163,7 +163,7 @@ struct AddItemPanel: View {
                 if restoredDraft {
                     Text("Picked up where you left off").font(.callout).foregroundStyle(.secondary)
                     Button("Start Over") { discardDraft(); clear(); note = ""; link = ""; showNote = false; showLink = false }
-                        .buttonStyle(.link).font(.callout)
+                        .textLink().font(.callout)
                 }
                 Spacer()
                 PanelCloseButton(action: requestClose)
@@ -244,7 +244,7 @@ struct AddItemPanel: View {
                 HStack(spacing: 6) {
                     Keycap("⌘V")
                     Text(text.isEmpty ? "to paste" : "Return when you're done typing")
-                        .font(.caption).foregroundStyle(.tertiary)
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 .padding(14)
             }
@@ -369,7 +369,7 @@ struct AddItemPanel: View {
                     }
                 }
                 if envLines.count > 5 {
-                    Text("and \(envLines.count - 5) more").foregroundStyle(.tertiary)
+                    Text("and \(envLines.count - 5) more").foregroundStyle(.secondary)
                 }
             }
             .font(.system(size: 12.5, weight: .medium, design: .monospaced))
@@ -515,7 +515,7 @@ struct AddItemPanel: View {
                     .datePickerStyle(.graphical)
                     .labelsHidden()
                 Button("No Expiry Date") { hasExpiry = false; showExpiry = false }
-                    .buttonStyle(.link)
+                    .textLink()
             }
             .padding(12)
         }
@@ -523,7 +523,7 @@ struct AddItemPanel: View {
 
     /// A small word between choices, so they read as a sentence.
     private func connector(_ text: String) -> some View {
-        Text(text).font(.callout).foregroundStyle(.tertiary).padding(.vertical, 5)
+        Text(text).font(.callout).foregroundStyle(.secondary).padding(.vertical, 5)
     }
 
     /// Something you can add: a light text button, no outline.

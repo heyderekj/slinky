@@ -51,7 +51,7 @@ struct SettingsView: View {
             .listStyle(.sidebar)
             .navigationTitle("")
             .toolbar(removing: .sidebarToggle)
-            .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 260)
+            .navigationSplitViewColumnWidth(min: 254, ideal: 258, max: 280)
         } detail: {
             NavigationStack {
                 Group {
@@ -428,7 +428,7 @@ private struct AboutPane: View {
                     TurningMark(size: 72, onClick: true)
                     Text("Slinky").font(.title.weight(.bold))
                     Text("Slinky keeps secrets out of files.").foregroundStyle(.secondary)
-                    Text(version).font(.caption).foregroundStyle(.tertiary)
+                    Text(version).font(.caption).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
@@ -441,9 +441,11 @@ private struct AboutPane: View {
                 LabeledContent("Seen by", value: "You")
             }
             Section {
-                Link("slinkyfiles.com", destination: URL(string: "https://slinkyfiles.com")!)
-                Link("Source code on GitHub", destination: URL(string: "https://github.com/heyderekj/slinky")!)
-                Link("derek@testamentmade.com", destination: URL(string: "mailto:derek@testamentmade.com")!)
+                Link("slinkyfiles.com", destination: URL(string: "https://slinkyfiles.com")!).foregroundStyle(Color.glacierInk)
+                Link("Source code on GitHub", destination: URL(string: "https://github.com/heyderekj/slinky")!).foregroundStyle(Color.glacierInk)
+                // Verbatim: SwiftUI turns a bare address into its own system-blue link.
+                Link(destination: URL(string: "mailto:derek@testamentmade.com")!) { Text(verbatim: "derek@testamentmade.com") }
+                    .foregroundStyle(Color.glacierInk)
             } footer: {
                 Text("Made by Testament Made, LLC. Free and open source under the MIT License.")
                     .font(.caption).foregroundStyle(.secondary)

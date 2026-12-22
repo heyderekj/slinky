@@ -12,18 +12,38 @@ struct RecoveryKeySheet: View {
     @State private var saved = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 12) {
-                TurningMark(size: 44, onAppear: true)   // a vault was just made: the mark turns once
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(isReplacement ? "Save your new Recovery Key" : "Save your Recovery Key").font(.title3.weight(.bold))
-                    Text(isReplacement ? "Your old Recovery Key no longer works." : "Your vault is ready. Keep this key somewhere safe.")
-                        .foregroundStyle(.secondary)
-                }
+        VStack(spacing: 0) {
+            SheetHero(title: isReplacement ? "Save Your New Recovery Key" : "Save Your Recovery Key",
+                      detail: isReplacement ? "Your old Recovery Key no longer works. Keep this one somewhere safe." : "Your vault is ready. Keep this key somewhere safe.") {
+                TurningMark(size: 52, onAppear: true)   // a vault was just made: the mark turns once
+            } destination: {
+                SymbolTile(symbol: "printer")
             }
-            Text(key)
-                .font(.system(size: 21, weight: .semibold, design: .monospaced))
-                .tracking(0.6)
+            content
+                .padding(.horizontal, 24)
+                .padding(.top, 6)
+                .padding(.bottom, 24)
+        }
+        .frame(width: 520)
+        .interactiveDismissDisabled()
+    }
+
+    /// Two even lines of four groups, so it's easy to copy by hand and check back. The hyphen at the end of the
+    /// first line says it goes on.
+    private var lines: String {
+        let groups = key.split(separator: "-")
+        guard groups.count == 8 else { return key }
+        return groups.prefix(4).joined(separator: "-") + "-\n" + groups.suffix(4).joined(separator: "-")
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(lines)
+                .font(.system(size: 22, weight: .semibold, design: .monospaced))
+                .tracking(1)
+                .lineSpacing(6)
+                .multilineTextAlignment(.leading)
+                .accessibilityLabel(key)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
@@ -53,9 +73,6 @@ struct RecoveryKeySheet: View {
             }
             .dialogButtons()
         }
-        .padding(24)
-        .frame(width: 520)
-        .interactiveDismissDisabled()
     }
 }
 
@@ -118,35 +135,45 @@ struct LockView: View {
             }
         }
         .sheet(isPresented: $showRecovery) {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Unlock with your Recovery Key").font(.headline)
-                Text("For a new Mac, a restored backup, or if Touch ID stopped working. Slinky sets up Touch ID again afterwards.")
-                    .font(.callout).foregroundStyle(.secondary)
-                TextField("Recovery Key", text: $recoveryText, prompt: Text("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"))
-                    .labelsHidden()
-                    .font(.system(.body, design: .monospaced))
-                    .textFieldStyle(.roundedBorder)
-                    .onChange(of: recoveryText) { recoveryError = nil }
-                // Here, not behind the sheet on the lock screen where it couldn't be seen.
-                if let recoveryError {
-                    Text(recoveryError).font(.callout).foregroundStyle(Color.danger)
-                        .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 0) {
+                SheetHero(title: "Unlock with Your Recovery Key",
+                          detail: "For a new Mac, a restored backup, or if Touch ID stopped working. Slinky sets up Touch ID again afterwards.") {
+                    SymbolTile(symbol: "key")
+                } destination: {
+                    KeyholeMark(size: 52)
                 }
-                HStack {
-                    Spacer()
-                    Button("Cancel") { showRecovery = false }
-                        .keyboardShortcut(.cancelAction)
-                        .glassButton()
-                    Button("Unlock") {
-                        if model.unlock(recoveryText: recoveryText) { showRecovery = false } else { recoveryError = model.errorMessage }
+                VStack(alignment: .leading, spacing: 14) {
+                    TextField("Recovery Key", text: $recoveryText, prompt: Text("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"))
+                        .labelsHidden()
+                        .font(.body.monospaced())
+                        .textFieldStyle(.plain)
+                        .padding(12)
+                        .background(Color.paper, in: .rect(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.secondary.opacity(0.25), lineWidth: 1))
+                        .onChange(of: recoveryText) { recoveryError = nil }
+                    // Here, not behind the sheet on the lock screen where it couldn't be seen.
+                    if let recoveryError {
+                        Text(recoveryError).font(.callout).foregroundStyle(Color.danger)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .glassProminentButton()
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(recoveryText.trimmingCharacters(in: .whitespaces).isEmpty)
+                    HStack {
+                        Spacer()
+                        Button("Cancel") { showRecovery = false }
+                            .keyboardShortcut(.cancelAction)
+                            .glassButton()
+                        Button("Unlock") {
+                            if model.unlock(recoveryText: recoveryText) { showRecovery = false } else { recoveryError = model.errorMessage }
+                        }
+                        .glassProminentButton()
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(recoveryText.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                    .dialogButtons()
                 }
-                .dialogButtons()
+                .padding(.horizontal, 22)
+                .padding(.top, 6)
+                .padding(.bottom, 22)
             }
-            .padding(22)
             .frame(width: 460)
         }
         .task {

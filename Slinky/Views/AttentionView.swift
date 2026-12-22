@@ -114,7 +114,7 @@ struct AttentionView: View {
                     tidySection
                     Label("Every check runs on this Mac, using what's saved in Slinky. Nothing is sent anywhere.", systemImage: "lock")
                         .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .center)
                 }
                 .frame(maxWidth: 720, alignment: .leading)
@@ -207,6 +207,7 @@ struct AttentionView: View {
         case .envFile, .projectFile: "doc.text"
         case .commit: "arrow.triangle.branch"
         case .transcript: "bubble.left.and.text.bubble.right"
+        case .settings: "gearshape"
         case .history: "terminal"
         }
     }
@@ -267,7 +268,8 @@ struct HealthCheck: Identifiable {
             if model.leaksChecked == nil { return .notChecked }
             return n == 0 ? .clear : .found(n)
         }
-        let inFiles = leaks.filter { if case .transcript = $0.place { false } else if case .history = $0.place { false } else { true } }.count
+        let inFiles = leaks.filter { switch $0.place { case .envFile, .projectFile, .commit: true; default: false } }.count
+        let inSettings = leaks.filter { if case .settings = $0.place { true } else { false } }.count
         let inChats = leaks.filter { if case .transcript = $0.place { true } else { false } }.count
         let inHistory = leaks.filter { if case .history = $0.place { true } else { false } }.count
         let needs = model.attention
@@ -277,10 +279,12 @@ struct HealthCheck: Identifiable {
         let tidy = model.unusedKeys.count + model.duplicates.count
         return [
             HealthCheck(id: "files", symbol: "folder", title: "Project files",
-                        scope: projects == 0 ? "Link a project folder to check it" : "\(projects) linked \(projects == 1 ? "project" : "projects") and their git history",
+                        scope: projects == 0 ? "Link a project folder to check it" : "\(projects) linked \(projects == 1 ? "project and its" : "projects and their") git history",
                         status: projects == 0 ? .nothingToCheck : leakStatus(inFiles), section: .leaks),
             HealthCheck(id: "chats", symbol: "bubble.left.and.text.bubble.right", title: "AI conversations",
                         scope: "Claude Code, Codex and Cursor", status: leakStatus(inChats), section: .leaks),
+            HealthCheck(id: "settings", symbol: "gearshape", title: "AI tool settings",
+                        scope: "Claude, Cursor and Codex", status: leakStatus(inSettings), section: .leaks),
             HealthCheck(id: "shell", symbol: "terminal", title: "Shell history",
                         scope: "zsh, bash and fish", status: leakStatus(inHistory), section: .leaks),
             HealthCheck(id: "expiring", symbol: "calendar.badge.clock", title: "Expiring keys",
@@ -371,7 +375,7 @@ private struct HealthSummary: View {
     }
 
     private func subline(issues: Int) -> String {
-        if model.checkingLeaks { return "Looking for copies of your saved values in your projects, their git history, AI conversations and shell history." }
+        if model.checkingLeaks { return "Looking for copies of your saved values in your projects, their git history, AI conversations and settings, and shell history." }
         if issues > 0 { return "Each one below says why it matters and what to do." }
         return "Slinky looks for copies of your saved values left in files, and for anything that needs you, like a key about to expire."
     }
@@ -428,7 +432,7 @@ private struct HealthRing: View {
     private func color(_ check: HealthCheck) -> Color {
         switch check.status {
         case .clear: Color.done.opacity(0.55)
-        case .found: Color.health
+        case .found: check.section == .tidy ? Color.secondary.opacity(0.45) : Color.health
         case .notChecked, .checking, .nothingToCheck: Color.secondary.opacity(0.2)
         }
     }
@@ -442,14 +446,16 @@ private struct HealthTile: View {
 
     var body: some View {
         let found: Bool = if case .found = check.status { true } else { false }
+        // Tidying up is a suggestion and isn't counted, so it never turns pink.
+        let needsYou = found && check.section != .tidy
         Button(action: show) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Image(systemName: check.symbol)
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(found ? Color.health : Color.secondary)
+                        .foregroundStyle(needsYou ? Color.health : Color.secondary)
                         .frame(width: 30, height: 30)
-                        .background(found ? Color.health.opacity(0.14) : Color.secondary.opacity(0.1),
+                        .background(needsYou ? Color.health.opacity(0.14) : Color.secondary.opacity(0.1),
                                     in: .rect(cornerRadius: 8, style: .continuous))
                     Spacer()
                     status
@@ -462,15 +468,15 @@ private struct HealthTile: View {
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
             .card(cornerRadius: 16)
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(found ? Color.health.opacity(0.38) : .clear, lineWidth: 1))
             .contentShape(.rect(cornerRadius: 16))
             .animation(.smooth(duration: 0.35), value: check.status)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HealthTileStyle())
         .disabled(!found)
         .accessibilityElement(children: .combine)
     }
+
+    private var tint: Color { check.section == .tidy ? .secondary : .health }
 
     @ViewBuilder
     private var status: some View {
@@ -484,16 +490,23 @@ private struct HealthTile: View {
             Text("\(n) found")
                 .font(.caption.weight(.semibold))
                 .monospacedDigit()
-                .foregroundStyle(Color.health)
+                .foregroundStyle(tint)
                 .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Color.health.opacity(0.14), in: .capsule)
+                .background(tint.opacity(0.14), in: .capsule)
         case .checking:
             ProgressView().controlSize(.mini)
         case .notChecked:
             Text("Not checked").font(.caption).foregroundStyle(.secondary)
         case .nothingToCheck:
-            Text("None linked").font(.caption).foregroundStyle(.tertiary)
+            Text("None linked").font(.caption).foregroundStyle(.secondary)
         }
+    }
+}
+
+/// A tile with nothing to show can't be clicked, but it still has something to say: no dimming, unlike `.plain`.
+private struct HealthTileStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
 
@@ -515,7 +528,7 @@ private struct HealthRow<Actions: View>: View {
                 Text(title).font(.headline).lineLimit(2)
                 Text(detail).font(.callout).foregroundStyle(.secondary).lineLimit(3)
                 if let path {
-                    Text(path).font(.caption.monospaced()).foregroundStyle(.tertiary)
+                    Text(path).font(.caption.monospaced()).foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.middle).help(path)
                 }
             }
@@ -593,7 +606,9 @@ struct SearchResultsView: View {
         let results = results
         Group {
             if results.isEmpty {
-                ContentUnavailableView.search(text: query)
+                EmptyState(symbol: "magnifyingglass", title: "Nothing called “\(query.trimmingCharacters(in: .whitespaces))”",
+                           message: "Search looks at names, services and projects, never at values.")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List(selection: $selection) {
                     ForEach(groups, id: \.0) { title, items in

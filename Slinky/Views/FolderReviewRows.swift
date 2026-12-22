@@ -97,7 +97,7 @@ struct FolderReviewChanges: View {
             chip(c, status)
             Text(peek(c, offer, status))
                 .font(.callout.monospaced())
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .fixedSize()
                 .accessibilityLabel(offer.map { $0.value.isEmpty ? "Empty value" : "Hidden value, ends in \(String($0.value.suffix(4)))" } ?? "")
@@ -170,7 +170,7 @@ struct FolderReviewChanges: View {
                             Text(name).font(.subheadline.monospaced())
                             Text(compared.count > 1 && Set(envs) == compared ? "· All environments"
                                                                               : "· " + envs.map(\.title).joined(separator: ", "))
-                                .font(.subheadline).foregroundStyle(.tertiary)
+                                .font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -190,7 +190,7 @@ struct FolderReviewChanges: View {
             DisclosureGroup("\(names.count) only in Slinky. They stay as they are.") {
                 Text(names.joined(separator: ", "))
                     .font(.subheadline.monospaced())
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 4)
             }

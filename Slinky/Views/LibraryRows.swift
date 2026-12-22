@@ -28,27 +28,12 @@ struct ItemRowLayout<Tags: View, Action: View>: View {
             } else {
                 ServiceIcon(subject: icon, size: 32)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                // Cut in the middle: names that share a start (…_EU_WEST, …_US_EAST) stay tellable apart.
-                Text(title)
-                    .font(mono ? .body.monospaced().weight(.semibold) : .body.weight(.semibold))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-            }
-            .layoutPriority(1)
-            Spacer(minLength: 8)
-            tags
-            if let peek {
-                // Whole or not at all: in a narrow list a cut-off peek ("•", "c") says nothing.
-                ViewThatFits(in: .horizontal) {
-                    Text(peek)
-                        .font(.callout.monospaced())
-                        .foregroundStyle(.tertiary)
-                        .fixedSize()
-                    Color.clear.frame(width: 0, height: 0)
-                }
-                .accessibilityHidden(true)
+            // The name always wins. As the list narrows, the peek goes first (whole or not at all: a cut-off peek
+            // says nothing), then the tags move down to the second line.
+            ViewThatFits(in: .horizontal) {
+                wide(showsPeek: true)
+                wide(showsPeek: false)
+                narrow
             }
             action
                 .buttonStyle(.borderless)
@@ -58,6 +43,61 @@ struct ItemRowLayout<Tags: View, Action: View>: View {
                 .fixedSize()
         }
         .padding(.vertical, 6)
+        .rowSeparatorAtName()
+    }
+
+    private func wide(showsPeek: Bool) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                name
+                secondLine
+            }
+            // Room for a readable name; a longer one is cut in the middle rather than pushing the tags down.
+            .frame(minWidth: 0, idealWidth: 150, maxWidth: .infinity, alignment: .leading)
+            tags
+            if showsPeek, let peek {
+                Text(peek)
+                    .font(.callout.monospaced())
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private var narrow: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            name
+            // The tags matter more than the second line, which goes when only a letter or two would fit.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    tags
+                    secondLine.frame(minWidth: 0, idealWidth: 44, maxWidth: .infinity, alignment: .leading)
+                }
+                HStack(spacing: 6) { tags }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var name: some View {
+        // Cut in the middle: names that share a start (…_EU_WEST, …_US_EAST) stay tellable apart.
+        Text(title)
+            .font(mono ? .body.monospaced().weight(.semibold) : .body.weight(.semibold))
+            .lineLimit(1)
+            .truncationMode(.middle)
+    }
+
+    private var secondLine: some View {
+        Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+    }
+}
+
+extension View {
+    /// The line under a row starts at its name, whatever the icon is. Left alone, macOS starts it at the row's first
+    /// text, which is the initials inside a monogram.
+    func rowSeparatorAtName(_ inset: CGFloat = 44) -> some View {
+        alignmentGuide(.listRowSeparatorLeading) { _ in inset }
     }
 }
 
@@ -79,20 +119,12 @@ struct KeyRow: View {
 
 struct CodeSetRow: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.backgroundProminence) private var prominence
     let set: CodeSet
 
     var body: some View {
         ItemRowLayout(icon: set.iconSubject, title: set.account,
                       subtitle: set.username ?? "Recovery codes", peek: nil) {
-            Text("\(set.remaining) of \(set.codes.count) left")
-                .font(.caption.monospacedDigit())
-                .lineLimit(1)
-                .fixedSize()
-                .contentTransition(.numericText(value: Double(set.remaining)))
-                .animation(.snappy, value: set.remaining)
-                // Amber when low, but plain on a selected row, where colored text on the highlight is hard to read.
-                .foregroundStyle(set.isLow && prominence != .increased ? AnyShapeStyle(Color.attention) : AnyShapeStyle(.secondary))
+            CodesLeft(set: set)
         } action: {
             CopyButton(title: "Copy Next") {
                 if let next = set.nextUnused { model.useCode(next, in: set.id) }
@@ -100,6 +132,23 @@ struct CodeSetRow: View {
             .disabled(set.nextUnused == nil)
             .help("Copy the next unused code and cross it off")
         }
+    }
+}
+
+/// "3 of 10 left". Its own view, so it hears when the row is selected.
+private struct CodesLeft: View {
+    @Environment(\.backgroundProminence) private var prominence
+    let set: CodeSet
+
+    var body: some View {
+        Text("\(set.remaining) of \(set.codes.count) left")
+            .font(.caption.monospacedDigit())
+            .lineLimit(1)
+            .fixedSize()
+            .contentTransition(.numericText(value: Double(set.remaining)))
+            .animation(.snappy, value: set.remaining)
+            // Amber when low, but white on a selected row, where amber on the cyan disappears.
+            .foregroundStyle(prominence == .increased ? Color.onAccent : set.isLow ? Color.attention : Color.secondary)
     }
 }
 
@@ -273,7 +322,7 @@ struct ItemDetail: View {
             }
             if file.kind == .appStoreConnectKey {
                 Section {
-                    Button("Save a notarytool Profile…") { FileExport.notaryProfile(file, model: model) }
+                    ActionRow(title: "Save a notarytool Profile…", symbol: "checkmark.seal") { FileExport.notaryProfile(file, model: model) }
                         .disabled(file.fields["Issuer ID"] == nil)
                 } footer: {
                     Text(file.fields["Issuer ID"] == nil ? "Add the Issuer ID with Edit first." :
@@ -311,8 +360,10 @@ struct ItemDetail: View {
                 LabeledContent("Expires", value: key.expires.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "Never")
                 LabeledContent("AI agents", value: key.agentPolicy.title)
                 Dates(created: key.created, updated: key.updated)
+                RotateRow(subject: key.iconSubject, ref: ref, what: "Key")
+            } footer: {
+                RotateNote(subject: key.iconSubject, what: "Key")
             }
-            RotateRow(subject: key.iconSubject, ref: ref, what: "Key")
             NoteAndLink(note: key.note, link: key.link)
         }
     }
@@ -326,18 +377,22 @@ struct ItemDetail: View {
                 }
                 CodeGrid(set: set)
             } header: {
-                Text("\(set.remaining) of \(set.codes.count) left · click a code to copy and cross it off")
+                Text("\(set.remaining) of \(set.codes.count) left")
                     .contentTransition(.numericText(value: Double(set.remaining)))
                     .animation(.snappy, value: set.remaining)
+            } footer: {
+                if set.remaining > 0 { Text("Click a code to copy it and cross it off.") }
             }
             Section {
-                Button("Print Codes…") {
+                ActionRow(title: "Print Codes…", symbol: "printer") {
                     RecoveryPrinter.print(set.codes.enumerated().map { set.used.contains($0.offset) ? "\($0.element)  (used)" : $0.element }
                         .joined(separator: "\n"), title: "\(set.account) recovery codes" + (set.username.map { " · \($0)" } ?? ""))
                 }
                 .help("A paper copy, for when your Mac isn't there. Used codes are marked.")
+                RotateRow(subject: set.iconSubject, ref: ref, what: "Codes")
+            } footer: {
+                RotateNote(subject: set.iconSubject, what: "Codes")
             }
-            RotateRow(subject: set.iconSubject, ref: ref, what: "Codes")
             NoteAndLink(note: set.note, link: set.link)
             Section { Dates(created: set.created, updated: set.regenerated, updatedLabel: "New codes") }
         }
@@ -476,7 +531,7 @@ private struct WebsiteIconButton: View {
                         if ok { model.setIcon(.website(host), for: ref) }
                     }
                 }
-                .buttonStyle(.link)
+                .textLink()
                 .disabled(loading)
                 .help("Asks \(host) for its icon. Nothing else is sent.")
                 if failed { Text("\(host) didn't have one Slinky can use.").foregroundStyle(.secondary) }
@@ -489,7 +544,30 @@ private struct WebsiteIconButton: View {
     }
 }
 
-/// "Make a New Key on GitHub…": the service's own key page, then Edit with Replace ready. Shown when Slinky knows
+/// Something to do, as a full-width row in a details group, so it shares a box with its neighbours instead of
+/// sitting alone in one.
+private struct ActionRow: View {
+    let title: String
+    let symbol: String
+    /// It opens a web page.
+    var opensPage = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol).foregroundStyle(Color.glacierInk).frame(width: 18)
+                Text(title).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 4)
+                if opensPage { Image(systemName: "arrow.up.right").imageScale(.small).foregroundStyle(.secondary) }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// "Make New Key on GitHub…": the service's own key page, then Edit with Replace ready. Shown when Slinky knows
 /// where to go (the service's key page, the item's link, or the service's site).
 private struct RotateRow: View {
     @Environment(AppModel.self) private var model
@@ -500,12 +578,23 @@ private struct RotateRow: View {
     var body: some View {
         if model.rotationURL(for: subject) != nil {
             let service = IconResolver.shared.service(for: subject)?.name
-            Section {
-                Button("Make New \(what) on \(service ?? "the Website")…") { model.startRotation(ref) }
-            } footer: {
-                Text(what == "Codes" ? "Opens the page where you make new codes, and Edit to paste them. The old ones stop working there."
-                                     : "Opens the page where you make keys, and Edit to paste the new one. The old one stays in Recently Deleted for 30 days, and projects using it get the new one.")
+            ActionRow(title: "Make New \(what) on \(service ?? "the Website")…", symbol: "arrow.triangle.2.circlepath", opensPage: true) {
+                model.startRotation(ref)
             }
+        }
+    }
+}
+
+/// What making a new one does, under the group its row is in.
+private struct RotateNote: View {
+    @Environment(AppModel.self) private var model
+    let subject: IconSubject
+    let what: String
+
+    var body: some View {
+        if model.rotationURL(for: subject) != nil {
+            Text(what == "Codes" ? "Opens the page where you make them, and Edit here to paste them. The old codes stop working."
+                                 : "Opens the page where you make keys, and Edit here to paste the new one. Projects using this key get it too, and the old one stays in Recently Deleted for 30 days.")
         }
     }
 }
@@ -695,6 +784,7 @@ struct UsageSection: View {
         case .shared: return "shared by \(who)" + (e.detail.isEmpty ? "" : " with \(e.detail)")
         case .received: return "shared with you by \(who)"
         case .members: return "sharing changed by \(who)"
+        case .handedOff: return "handed off by \(who)"
         case .other: return "used"
         }
     }

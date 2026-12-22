@@ -55,6 +55,9 @@ public enum VaultMerge {
         // Entries for things deleted for good leave Recently Deleted too.
         out.trashed = trash.values.filter { removed[$0.item.itemID] == nil }.sorted { $0.deletedAt > $1.deletedAt }
 
+        out.handoffList = list(local.handoffList, remote.handoffList, stamp: \.modified)
+        out.pruneHandoffs()
+
         // History: everything from both, newest first.
         var seen = Set<UUID>()
         out.log = (local.log + remote.log).filter { seen.insert($0.id).inserted }.sorted { $0.date > $1.date }
@@ -127,6 +130,10 @@ extension VaultDocument {
                 projects[p].modified = now
             }
         }
+        var handing = handoffList
+        stamp(&handing, before.handoffList) { $0.modified = now }
+        handoffList = handing
+        pruneHandoffs()
         // Gone from everywhere (not just moved to Recently Deleted): deleted for good.
         let gone = before.allIDs.subtracting(allIDs)
         if !gone.isEmpty {

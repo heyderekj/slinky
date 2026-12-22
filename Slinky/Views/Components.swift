@@ -91,7 +91,7 @@ struct Chip: View {
         if onHighlight { return .white }
         return switch style {
         case .live: .danger
-        case .test, .accent: .accentColor
+        case .test, .accent: .glacierInk   // the accent is too deep to read on near-black
         case .plain: .secondary
         case .warn: .attention
         }
@@ -133,7 +133,7 @@ struct RevealField: View {
                 .help("Show the whole value")
                 .accessibilityLabel("Show the whole value")
             } else {
-                Text("Hover to show").font(.caption2).foregroundStyle(.tertiary)
+                Text("Hover to show").font(.caption2).foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, 10)
@@ -436,5 +436,54 @@ extension View {
     /// A card on the content surface: a soft gray fill, no outline, like Passwords' tiles. Content, so not glass.
     func card(cornerRadius: CGFloat) -> some View {
         background(Color.primary.opacity(0.045), in: .rect(cornerRadius: cornerRadius, style: .continuous))
+    }
+}
+
+extension View {
+    /// A button that reads as a link, in Slinky's cyan. The system's link style is the system's blue, which fights it.
+    func textLink() -> some View {
+        buttonStyle(.plain).foregroundStyle(Color.glacierInk).pointerStyle(.link)
+    }
+}
+
+/// A screen with nothing in it yet: a picture on a paper tile, a title, one line, and what to do next. One shape
+/// for all of them, so an empty People looks related to an empty Recently Deleted.
+struct EmptyState<Art: View, Actions: View>: View {
+    let title: String
+    let message: String
+    @ViewBuilder var art: Art
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        VStack(spacing: 0) {
+            art.accessibilityHidden(true)
+            Text(title)
+                .font(.title3.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .padding(.top, 16)
+            Text(message)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 380)
+                .padding(.top, 6)
+            HStack(spacing: 10) { actions }
+                .glassButton()
+                .controlSize(.large)
+                .padding(.top, 16)
+        }
+        .padding(24)
+    }
+}
+
+extension EmptyState where Art == SymbolTile {
+    init(symbol: String, title: String, message: String, @ViewBuilder actions: () -> Actions) {
+        self.init(title: title, message: message, art: { SymbolTile(symbol: symbol, size: 60) }, actions: actions)
+    }
+}
+
+extension EmptyState where Art == SymbolTile, Actions == EmptyView {
+    init(symbol: String, title: String, message: String) {
+        self.init(symbol: symbol, title: title, message: message) { EmptyView() }
     }
 }

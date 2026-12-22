@@ -237,7 +237,7 @@ struct FolderReviewPanel: View {
                 }
                 if !skipped.isEmpty {
                     Text("Skipped \(skipped.joined(separator: " and ")). They hold encrypted values or keys for other tools.")
-                        .font(.subheadline).foregroundStyle(.tertiary)
+                        .font(.subheadline).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 12).padding(.vertical, 8)
                 }

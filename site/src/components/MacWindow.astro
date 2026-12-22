@@ -5,14 +5,14 @@ import Icon from './Icon.astro';
 import Monogram from './Monogram.astro';
 interface Props { title: string; subtitle?: string; selected?: string; class?: string; sidebar?: boolean; id?: string }
 const { title, subtitle, selected = 'all', class: cls = '', sidebar = true, id } = Astro.props;
-// The places, as tiles (like Apple Passwords and the app since 1.1). Circles in Slinky's own palette.
+// The places, as tiles (like Apple Passwords and the app since 1.1). Neutral, so color belongs to projects and items.
 const tiles = [
-  { id: 'all', icon: 'grid', label: 'All', count: 7, c: 'glacier' },
-  { id: 'keys', icon: 'key', label: 'Keys', count: 4, c: 'sky' },
-  { id: 'codes', icon: 'number', label: 'Codes', count: 1, c: 'mint' },
-  { id: 'recovery', icon: 'life', label: 'Recovery', count: 1, c: 'violet' },
-  { id: 'health', icon: 'heart', label: 'Health', count: 1, c: 'pink', needs: true },
-  { id: 'deleted', icon: 'trash', label: 'Deleted', count: 2, c: 'slate' },
+  { id: 'all', icon: 'grid', label: 'All', count: 7 },
+  { id: 'keys', icon: 'key', label: 'Keys', count: 4 },
+  { id: 'codes', icon: 'number', label: 'Codes', count: 1 },
+  { id: 'recovery', icon: 'life', label: 'Recovery', count: 1 },
+  { id: 'health', icon: 'heart', label: 'Health', count: 1, needs: true },
+  { id: 'deleted', icon: 'trash', label: 'Deleted', count: 2 },
 ];
 // harbor-app is shared with a team (the sharing demo), so its monogram carries the sidebar's shared badge (2.0).
 const projects = [
@@ -28,7 +28,7 @@ const projects = [
       <div class="mac__bar"><div class="mac__lights"><i></i><i></i><i></i></div><span class="mac__sbtoggle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><rect x="2.8" y="4.6" width="18.4" height="14.8" rx="3.4"/><path d="M9.3 4.8v14.4M5.3 8.4h1.6M5.3 10.9h1.6M5.3 13.4h1.6"/></svg></span></div>
       <div class="mac__tiles">
         {tiles.map((t) => (
-          <div class={`sbtile sbtile--${t.c} ${selected === t.id ? 'is-on' : ''}`} data-tile={t.id}>
+          <div class={`sbtile ${selected === t.id ? 'is-on' : ''}`} data-tile={t.id}>
             <span class="sbtile__circle"><Icon name={t.icon} /></span>
             <span class={`sbtile__count ${t.needs ? 'is-needs' : ''}`}>{t.count}</span>
             <span class="sbtile__label">{t.label}</span>

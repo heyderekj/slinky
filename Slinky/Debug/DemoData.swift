@@ -48,6 +48,8 @@ enum DemoFixture: String, CaseIterable, Identifiable {
                             names: ["OPENAI_API_KEY"]),
                 LeakFinding(place: .commit(repo: NSHomeDirectory() + "/Developer/harbor-app", hash: "a1b2c3d", project: "harbor-app"),
                             names: ["GITHUB_TOKEN", "SENTRY_AUTH_TOKEN"]),
+                LeakFinding(place: .settings(tool: "Claude", path: NSHomeDirectory() + "/Library/Application Support/Claude/claude_desktop_config.json"),
+                            names: ["GITHUB_TOKEN", "OPENAI_API_KEY"]),
                 LeakFinding(place: .history(path: NSHomeDirectory() + "/.zsh_history"), names: ["CLOUDFLARE_API_TOKEN"]),
             ]
         case .one:

@@ -108,7 +108,8 @@ private struct ImportPanel: View {
                         }
                     }
                 }
-                .frame(maxHeight: 300)
+                // As tall as the items in it, up to 300 points.
+                .frame(height: min(CGFloat(result.candidates.count) * 57, 300))
                 .background(Color.paper, in: .rect(cornerRadius: 18))
                 .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.secondary.opacity(0.18), lineWidth: 1))
             }
@@ -170,22 +171,20 @@ private struct ImportPanel: View {
                 .labelsHidden()
             ServiceIcon(subject: IconSubject(name: item.name, provider: provider(item)), size: 30)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 8) {
-                    // The name can be changed here, before anything is saved.
-                    TextField("Name", text: Binding(get: { names[item.id] ?? item.name }, set: { names[item.id] = $0 }))
-                        .labelsHidden()
-                        .textFieldStyle(.plain)
-                        .font(isKey(item) ? .body.monospaced().weight(.semibold) : .body.weight(.semibold))
-                        .limit(Binding(get: { names[item.id] ?? item.name }, set: { names[item.id] = $0 }), to: FieldLimit.name)
-                        .help("Click to rename before importing")
-                    if duplicate { Chip(text: "Already in Slinky", style: .warn) }
-                }
+                // The name can be changed here, before anything is saved.
+                TextField("Name", text: Binding(get: { names[item.id] ?? item.name }, set: { names[item.id] = $0 }))
+                    .labelsHidden()
+                    .textFieldStyle(.plain)
+                    .font(isKey(item) ? .body.monospaced().weight(.semibold) : .body.weight(.semibold))
+                    .limit(Binding(get: { names[item.id] ?? item.name }, set: { names[item.id] = $0 }), to: FieldLimit.name)
+                    .help("Click to rename before importing")
                 Text(subtitle(item)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 8)
+            if duplicate { Chip(text: "Already in Slinky", style: .warn) }
             Text(peek(item))
                 .font(.callout.monospaced())
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
         .padding(.horizontal, 14)

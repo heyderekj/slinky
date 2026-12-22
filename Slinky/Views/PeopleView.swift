@@ -20,14 +20,12 @@ struct PeopleView: View {
                         .foregroundStyle(.secondary)
                 }
                 if others.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("No one yet").font(.headline)
-                        Text("Send your card to someone you work with, and open theirs when it arrives (or paste it here with ⌘V). Then you can share keys, or a whole project, with each other.")
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                    EmptyState(symbol: "person.2", title: "No one yet",
+                               message: "Send your card to someone you work with, and open theirs when it arrives, or paste it here with ⌘V. Then you can share keys, or a whole project, with each other.") {
                         Button("Add Someone's Card…") { model.beginAddPerson() }
-                            .padding(.top, 4)
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 12)
                 } else {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("People").font(.headline).foregroundStyle(.secondary)
@@ -46,7 +44,7 @@ struct PeopleView: View {
             .frame(maxWidth: 640, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .screenTitle("People", subtitle: others.isEmpty ? "" : counted(others.count, "person"))
+        .screenTitle("People", subtitle: others.isEmpty ? "" : counted(others.count, "person", "people"))
     }
 }
 
@@ -267,11 +265,11 @@ private struct AddPersonPanel: View {
                     if let card { model.addCard(card, to: sameName.id) }
                     close()
                 }
-                .buttonStyle(.link)
+                .textLink()
             }
             HStack(spacing: 10) {
                 if existing == nil {
-                    Button("Add Without Comparing") { add(checked: false) }.buttonStyle(.link)
+                    Button("Add Without Comparing") { add(checked: false) }.textLink()
                 }
                 Spacer()
                 Button("It Doesn't Match", action: close).keyboardShortcut(.cancelAction).glassButton()

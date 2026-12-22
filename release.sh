@@ -61,7 +61,7 @@ CONTROLS="$APP/Contents/PlugIns/SlinkyControls.appex"
   || { echo "✘ The Lock control should have the app sandbox entitlement and nothing else"; exit 1; }
 echo "→ Signed: $(codesign -dvv "$APP" 2>&1 | grep -E '^Authority=Apple Development' | head -1)"
 # Debug-only tools (fake vaults, snapshots) must never ship.
-if strings "$APP/Contents/MacOS/Slinky" | grep -q -e "--demo-data" -e "--render-snapshots" -e "DemoFixture"; then
+if strings "$APP/Contents/MacOS/Slinky" | grep -q -e "--demo-data" -e "--render-snapshots" -e "--render-review" -e "DemoFixture"; then
   echo "✘ The Release build contains Debug-only demo code"; exit 1
 fi
 

@@ -168,11 +168,9 @@ struct LibraryView: View {
     }
 
     private var noMatches: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "line.3.horizontal.decrease.circle").font(.system(size: 30)).foregroundStyle(.tertiary)
-            Text("Nothing here is \(show.matchPhrase)").font(.title3.weight(.semibold))
+        EmptyState(symbol: "line.3.horizontal.decrease", title: "Nothing here is \(show.matchPhrase)",
+                   message: "The filter is hiding everything else.") {
             Button("Show Everything") { show = .all }
-                .glassButton()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -335,7 +333,7 @@ struct LibraryView: View {
             .padding(.top, 8)
             if filter == .all {
                 Button("Keep keys somewhere else? Import them…") { model.beginImport() }
-                    .buttonStyle(.link)
+                    .textLink()
                     .font(.callout)
                     .padding(.top, 2)
             }

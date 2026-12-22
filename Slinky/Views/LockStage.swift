@@ -103,7 +103,7 @@ struct LockControls: View {
             Text(error).font(.callout).foregroundStyle(Color.danger).frame(maxWidth: 380).multilineTextAlignment(.center)
         }
         Button("Use Recovery Key…", action: useRecoveryKey)
-            .buttonStyle(.link)
+            .textLink()
             .font(.callout)
     }
 }

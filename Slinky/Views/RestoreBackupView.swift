@@ -11,29 +11,43 @@ struct RestoreBackupView: View {
     @State private var working = false
 
     var body: some View {
+        VStack(spacing: 0) {
+            SheetHero(title: "Restore from Backup", detail: "A backup opens with the Recovery Key you had when you made it.") {
+                SymbolTile(symbol: "externaldrive")
+            } destination: {
+                KeyholeMark(size: 52)
+            }
+            content
+                .padding(.horizontal, 22)
+                .padding(.top, 6)
+                .padding(.bottom, 22)
+        }
+        .frame(width: 500)
+        .onDisappear { recovery = "" }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 12) {
-                Image(systemName: "clock.arrow.circlepath").font(.system(size: 26)).foregroundStyle(.tint)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Restore from Backup").font(.headline)
-                    Text("A backup opens with the Recovery Key you had when you made it.")
-                        .font(.callout).foregroundStyle(.secondary)
+            FieldCard {
+                HStack(spacing: 10) {
+                    Text("Backup").foregroundStyle(.secondary).frame(width: 96, alignment: .leading)
+                    Text(file?.lastPathComponent ?? "No file chosen").foregroundStyle(file == nil ? .secondary : .primary)
+                        .lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 8)
+                    Button("Choose…", action: choose)
                 }
-            }
-            Form {
-                LabeledContent("Backup") {
-                    HStack {
-                        Text(file?.lastPathComponent ?? "No file chosen").foregroundStyle(file == nil ? .secondary : .primary)
-                            .lineLimit(1).truncationMode(.middle)
-                        Button("Choose…", action: choose)
-                    }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                Divider().padding(.leading, 14)
+                HStack(spacing: 10) {
+                    Text("Recovery Key").foregroundStyle(.secondary).frame(width: 96, alignment: .leading)
+                    // Small enough that the whole key shows on one line.
+                    TextField("Recovery Key", text: $recovery, prompt: Text("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"))
+                        .labelsHidden()
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12, design: .monospaced))
                 }
-                TextField("Recovery Key", text: $recovery, prompt: Text("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"))
-                    .font(.system(.body, design: .monospaced))
+                .padding(.horizontal, 14).padding(.vertical, 13)
             }
-            .formStyle(.grouped)
-            .scrollDisabled(true)
-            .frame(height: 120)
             if model.hasVault {
                 Label("This replaces the vault on this Mac. Slinky keeps one copy of it next to the vault file, but to be safe, export it first.",
                       systemImage: "exclamationmark.triangle.fill")
@@ -41,7 +55,7 @@ struct RestoreBackupView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if model.canExportBackup {
                     Button("Export Current Vault First…") { Task { await model.exportBackup() } }
-                        .buttonStyle(.link)
+                        .textLink()
                 }
             }
             if let message, !message.isEmpty {
@@ -65,9 +79,6 @@ struct RestoreBackupView: View {
             }
             .dialogButtons()
         }
-        .padding(22)
-        .frame(width: 480)
-        .onDisappear { recovery = "" }
     }
 
     private func choose() {

@@ -299,6 +299,9 @@ public struct VaultDocument: Codable, Sendable, Equatable {
     // Added in 1.6.
     /// People you share with, and your own Macs' sharing cards. Public keys only.
     public var contacts: [Person]?
+    // Added in 2.1.
+    /// Projects being handed over to a client, and what's been replaced. Ids only.
+    public var handoffs: [Handoff]?
 
     public init() {}
 
