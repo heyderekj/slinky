@@ -60,16 +60,17 @@ p { margin: 0; text-wrap: pretty; }
 
 /* ---------- Desktops: little Mac screens where the mesh wallpaper lives ---------- */
 .desktop {
+  --desk-pale: #cdf1f6;   /* a step deeper than --c2, so the corner still reads as an edge with no border */
   position: relative; border-radius: 14px; overflow: hidden; isolation: isolate;
-  box-shadow: 0 0 0 1px var(--hair), var(--shadow);
-  background: var(--c5);
+  background: var(--c5);   /* no border or shadow: only the app windows on it float */
 }
+@media (prefers-color-scheme: dark) { .desktop { --desk-pale: #0d333b; } }
 /* The wallpaper: the testamentmade mesh (five radial pools) in Slinky's ice, drifting slowly. */
 .desktop::before {
   content: ''; position: absolute; inset: -22%; z-index: -1;
   background:
     radial-gradient(at 14% 16%, var(--c1) 0, transparent 52%),
-    radial-gradient(at 86% 14%, var(--c2) 0, transparent 48%),
+    radial-gradient(at 86% 14%, var(--desk-pale) 0, transparent 48%),
     radial-gradient(at 80% 86%, var(--c3) 0, transparent 52%),
     radial-gradient(at 16% 84%, var(--c4) 0, transparent 50%),
     radial-gradient(at 52% 48%, var(--c5) 0, transparent 46%),
