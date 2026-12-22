@@ -90,7 +90,7 @@ public enum Importer {
                             let expires = fields.first { $0.id == "expires" }?.date
                             result.candidates.append(Candidate(
                                 name: title, kind: .key(provider: detection?.provider, isLive: detection?.isLive ?? false, expires: expires),
-                                value: credential, source: source, note: nil))
+                                value: credential, source: source, note: ImportedNote.clean(notes, value: credential)))
                             found = true
                         }
                     } else {
@@ -100,7 +100,7 @@ public enum Importer {
                                 result.candidates.append(Candidate(
                                     name: detection.suggestedName ?? title,
                                     kind: .key(provider: detection.provider, isLive: detection.isLive, expires: nil),
-                                    value: field.value, source: source, note: "From \(title)"))
+                                    value: field.value, source: source, note: note(from: title, notes, value: field.value)))
                                 found = true
                             }
                         }
@@ -193,15 +193,17 @@ public enum Importer {
                     result.candidates.append(Candidate(
                         name: isPasswordExport ? (detection.suggestedName ?? title) : title,
                         kind: .key(provider: detection.provider, isLive: detection.isLive, expires: nil),
-                        value: value, source: source, note: isPasswordExport ? "From \(title)" : nil))
+                        value: value, source: source,
+                        note: isPasswordExport ? note(from: title, cell(noteAt), value: value) : ImportedNote.clean(cell(noteAt), value: value)))
                     found = true
                 case .unknown where !isPasswordExport:
                     // A plain name,value sheet: trust the person's own label.
                     result.candidates.append(Candidate(name: title, kind: .key(provider: nil, isLive: false, expires: nil),
-                                                       value: value, source: source, note: nil))
+                                                       value: value, source: source, note: ImportedNote.clean(cell(noteAt), value: value)))
                     found = true
                 case .recoveryKey:
-                    result.candidates.append(Candidate(name: title, kind: .recoveryKey(.recoveryKey), value: value, source: source, note: nil))
+                    result.candidates.append(Candidate(name: title, kind: .recoveryKey(.recoveryKey), value: value, source: source,
+                                                       note: ImportedNote.clean(cell(noteAt), value: value)))
                     found = true
                 default:
                     break
@@ -236,7 +238,7 @@ public enum Importer {
         for line in DotEnv.parse(trimmed) where !line.value.isEmpty {
             let detection = Detector.detect(line.value)
             result.candidates.append(Candidate(name: line.name, kind: .key(provider: detection?.provider, isLive: detection?.isLive ?? false, expires: nil),
-                                               value: line.value, source: source, note: nil))
+                                               value: line.value, source: source, note: line.note))
         }
         if result.candidates.isEmpty, let detection = Detector.detect(trimmed) {
             switch detection.kind {
@@ -254,6 +256,11 @@ public enum Importer {
     }
 
     // MARK: Shared
+
+    /// "From GitHub", plus the item's own notes: the key takes its service's name, so the title goes here.
+    private static func note(from title: String, _ notes: String, value: String) -> String {
+        ["From \(title)", ImportedNote.clean(notes, value: value)].compactMap { $0 }.joined(separator: "\n")
+    }
 
     /// API keys inside notes or custom fields: `NAME=value` lines, `Label: value` lines, or a token on its own.
     /// Only values Slinky recognizes as a service's key are kept. Anything else could be a password.

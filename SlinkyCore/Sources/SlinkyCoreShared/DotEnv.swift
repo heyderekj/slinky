@@ -5,11 +5,14 @@ public struct DotEnvLine: Equatable, Hashable, Sendable {
     public var value: String
     /// The nearest `# comment` above this line, used as a group heading ("# Payments").
     public var group: String?
+    /// What the file says about this variable: the comment after its value, or the one directly above it.
+    public var note: String?
 
-    public init(name: String, value: String, group: String? = nil) {
+    public init(name: String, value: String, group: String? = nil, note: String? = nil) {
         self.name = name
         self.value = value
         self.group = group
+        self.note = note
     }
 
     /// Values that ship to the browser anyway are plain config, not secrets.
@@ -23,23 +26,33 @@ public enum DotEnv {
     public static func parse(_ text: String) -> [DotEnvLine] {
         var out: [DotEnvLine] = []
         var group: String?
+        var above: [String] = []   // comment lines since the last blank line or variable
         let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
         var i = 0
         while i < lines.count {
             defer { i += 1 }
             var line = cleaned(lines[i])
-            if line.isEmpty { continue }
+            if line.isEmpty { above = []; continue }
             if line.hasPrefix("#") {
                 let heading = line.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces)
                 group = heading.isEmpty ? group : heading
+                // A commented-out variable isn't about the next one, and may hold a value.
+                if heading.range(of: #"^(export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*="#, options: .regularExpression) == nil {
+                    above.append(heading.trimmingCharacters(in: CharacterSet(charactersIn: " -=*~_#")))   // "---- Payments ----"
+                }
                 continue
             }
+            defer { above = [] }
             if line.hasPrefix("export ") { line = String(line.dropFirst(7)).trimmingCharacters(in: .whitespaces) }
             guard let eq = line.firstIndex(of: "=") else { continue }
             let name = line[..<eq].trimmingCharacters(in: .whitespaces)
             guard name.range(of: #"^[A-Za-z_][A-Za-z0-9_]*$"#, options: .regularExpression) != nil else { continue }
-            let raw = String(line[line.index(after: eq)...]).trimmingCharacters(in: .whitespaces)
-            var value = unquote(raw)
+            let afterEquals = line[line.index(after: eq)...]
+            let raw = afterEquals.trimmingCharacters(in: .whitespaces)
+            // `NAME= # comment` is an empty value with a comment, but `NAME=#fff` is a value.
+            let isBlank = raw.hasPrefix("#") && afterEquals.first?.isWhitespace == true
+            var value = isBlank ? "" : unquote(raw)
+            var comment = isBlank ? raw : inlineComment(raw)
             // A quote that doesn't close on this line: the value goes on, line by line and as written, until it does.
             // If the file ends first, or the next variable starts, it was a stray quote: keep the one-line reading.
             if let quote = raw.first, quote == "\"" || quote == "'" || quote == "`",
@@ -50,6 +63,7 @@ public enum DotEnv {
                     if let close = closingQuote(in: Substring(lines[j]), quote) {
                         body += "\n" + lines[j][..<close]
                         value = quote == "\"" ? unescaped(body) : body
+                        comment = commentStart(lines[j][lines[j].index(after: close)...])
                         i = j
                         break
                     }
@@ -59,7 +73,9 @@ public enum DotEnv {
                     j += 1
                 }
             }
-            out.append(DotEnvLine(name: name, value: value, group: group))
+            let inline = comment.map { $0.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces) } ?? ""
+            let note = ImportedNote.clean(inline.isEmpty ? above.joined(separator: "\n") : inline, value: value)
+            out.append(DotEnvLine(name: name, value: value, group: group, note: note))
         }
         return out
     }
@@ -120,6 +136,21 @@ public enum DotEnv {
         // Unquoted: an inline comment starts at " #".
         if let hash = v.range(of: " #") { return String(v[..<hash.lowerBound]).trimmingCharacters(in: .whitespaces) }
         return v
+    }
+
+    /// The `# comment` after a value on the same line, with its `#`.
+    private static func inlineComment(_ raw: String) -> String? {
+        if let first = raw.first, first == "\"" || first == "'" || first == "`" {
+            let body = raw.dropFirst()
+            return closingQuote(in: body, first).flatMap { commentStart(body[body.index(after: $0)...]) }
+        }
+        return raw.range(of: " #").map { String(raw[raw.index(after: $0.lowerBound)...]) }
+    }
+
+    /// What follows a closing quote, when it's a comment.
+    private static func commentStart(_ rest: Substring) -> String? {
+        let rest = rest.trimmingCharacters(in: .whitespaces)
+        return rest.hasPrefix("#") ? rest : nil
     }
 
     /// Where a quoted value ends: the first matching quote, skipping `\"` inside double quotes.
