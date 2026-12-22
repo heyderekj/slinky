@@ -30,7 +30,7 @@ struct HostPushSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Send \(project?.name ?? "") to a Host").font(.title3.weight(.semibold))
+            Text("Send \(project?.name ?? "") to a Host").font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
             Text("Slinky uses the host's own command-line tool, signed in as you. Values go to that service; you'll see which ones before anything is sent.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
@@ -57,7 +57,7 @@ struct HostPushSheet: View {
             }
             .formStyle(.grouped)
             .scrollDisabled(true)
-            .frame(height: host == .github ? 208 : host.targetLabel != nil || host == .vercel || host == .netlify ? 168 : 128)
+            .frame(height: host == .github ? 184 : host.targetLabel != nil || host == .vercel || host == .netlify ? 168 : 128)
 
             if folder == nil {
                 Label("Link the project folder first (Add › Link Folder…): the host's tool reads its settings from there.", systemImage: "folder.badge.questionmark")
@@ -76,7 +76,7 @@ struct HostPushSheet: View {
                     HStack {
                         let accepted = accepts(name)
                         Toggle(isOn: Binding(get: { accepted && chosen.contains(name) }, set: { on in if on { chosen.insert(name) } else { chosen.remove(name) } })) {
-                            Text(name).font(.system(.body, design: .monospaced))
+                            Text(name).font(.system(.body, design: .monospaced)).lineLimit(1).truncationMode(.middle).help(name)
                         }
                         .disabled(!accepted)
                         Spacer()
@@ -113,7 +113,10 @@ struct HostPushSheet: View {
         }
         .padding(22)
         .frame(width: 520, height: 600)
-        .onAppear(perform: reset)
+        .onAppear {
+            reset()
+            hostChanged()
+        }
         .onChange(of: env) { reset() }
         .onChange(of: host) { hostChanged() }
         // A comparison belongs to the place it was made with.

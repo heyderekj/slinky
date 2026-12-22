@@ -48,6 +48,12 @@ enum SnapshotRunner {
                 }
             } sheet: { m in AnyView(HandoffSheet(projectID: m.document.projects[0].id)) },
             Shot(name: "handoff-small", fixture: .one) { _ in } sheet: { m in AnyView(HandoffSheet(projectID: m.document.projects[0].id)) },
+            Shot(name: "handoff-items", fixture: .worst) { m in
+                guard let p = m.document.projects.last else { return }
+                m.updateHandoff(p.id) { h in
+                    h.items = Set(m.document.keys.prefix(3).map(\.id) + m.document.codeSets.prefix(1).map(\.id) + m.document.kept.prefix(1).map(\.id))
+                }
+            } sheet: { m in AnyView(HandoffSheet(projectID: m.document.projects.last!.id)) },
             Shot(name: "host-github", fixture: .worst) { _ in } sheet: { m in AnyView(HostPushSheet(projectID: m.document.projects[0].id, host: .github)) },
             Shot(name: "health", fixture: .worst) { m in m.selection = .attention },
             Shot(name: "activity", fixture: .worst) { m in m.selection = .activity },

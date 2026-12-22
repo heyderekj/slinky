@@ -114,7 +114,7 @@ nonisolated enum HostPush {
             // One import, NAME=value lines on stdin.
             let body = values.keys.sorted().map { "\($0)=\(values[$0]!)" }.joined(separator: "\n") + "\n"
             let (status, output) = run(tool, arguments(host, name: "", environment: environment, target: target), stdin: body, folder: folder)
-            if status == 0 { result.sent = values.keys.sorted() } else { result.failed["*"] = output }
+            if status == 0 { result.sent = values.keys.sorted() } else { result.failed["*"] = excerpt(output) }
         case .netlify:
             let dir = FileManager.default.temporaryDirectory.appendingPathComponent("slinky-\(UUID().uuidString)")
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -124,14 +124,14 @@ nonisolated enum HostPush {
                 let body = values.keys.sorted().map { "\($0)=\(quoted(values[$0]!))" }.joined(separator: "\n") + "\n"
                 FileManager.default.createFile(atPath: file.path, contents: Data(body.utf8), attributes: [.posixPermissions: 0o600])
                 let (status, output) = run(tool, ["env:import", file.path, "--replace-existing"], stdin: nil, folder: folder)
-                if status == 0 { result.sent = values.keys.sorted() } else { result.failed["*"] = output }
+                if status == 0 { result.sent = values.keys.sorted() } else { result.failed["*"] = excerpt(output) }
             } catch {
                 result.failed["*"] = "Couldn't make a private temp file."
             }
         default:
             for name in values.keys.sorted() {
                 let (status, output) = run(tool, arguments(host, name: name, environment: environment, target: target, gitHubEnvironment: gitHubEnvironment), stdin: values[name]!, folder: folder)
-                if status == 0 { result.sent.append(name) } else { result.failed[name] = output }
+                if status == 0 { result.sent.append(name) } else { result.failed[name] = excerpt(output) }
             }
         }
         return result
@@ -155,6 +155,8 @@ nonisolated enum HostPush {
         if let data = output.data(using: .utf8), let json = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
             return Set(json.compactMap { ($0["name"] ?? $0["Name"]) as? String })
         }
+        // gh always answers in JSON. Anything else can't be read, which isn't the same as an empty list.
+        if host == .github { return nil }
         var names = Set<String>()
         for line in output.split(separator: "\n") {
             for word in line.split(whereSeparator: { $0 == " " || $0 == ":" || $0 == "\t" }) {
@@ -164,6 +166,9 @@ nonisolated enum HostPush {
         }
         return names
     }
+
+    /// The end of what a tool said, where its error is: enough to show, not a whole log.
+    private static func excerpt(_ output: String) -> String { String(output.suffix(600)) }
 
     private static func quoted(_ value: String) -> String {
         "\"" + value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"").replacingOccurrences(of: "\n", with: "\\n") + "\""
@@ -188,6 +193,6 @@ nonisolated enum HostPush {
         let data = output.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
         let text = String(decoding: data, as: UTF8.self)
-        return (p.terminationStatus, String(text.suffix(600)))
+        return (p.terminationStatus, text)
     }
 }

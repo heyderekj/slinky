@@ -279,7 +279,7 @@ struct HealthCheck: Identifiable {
         let tidy = model.unusedKeys.count + model.duplicates.count
         return [
             HealthCheck(id: "files", symbol: "folder", title: "Project files",
-                        scope: projects == 0 ? "Link a project folder to check it" : "\(projects) linked \(projects == 1 ? "project" : "projects") and their git history",
+                        scope: projects == 0 ? "Link a project folder to check it" : "\(projects) linked \(projects == 1 ? "project and its" : "projects and their") git history",
                         status: projects == 0 ? .nothingToCheck : leakStatus(inFiles), section: .leaks),
             HealthCheck(id: "chats", symbol: "bubble.left.and.text.bubble.right", title: "AI conversations",
                         scope: "Claude Code, Codex and Cursor", status: leakStatus(inChats), section: .leaks),

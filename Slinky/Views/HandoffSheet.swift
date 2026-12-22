@@ -44,7 +44,7 @@ struct HandoffSheet: View {
             .dialogButtons()
         }
         .padding(22)
-        .frame(width: 600, height: 600)
+        .frame(width: 600, height: min(600, 380 + CGFloat(keys.count) * 48))
         .onExitCommand { dismiss() }
         .confirmationDialog("Remove \(project?.name ?? "this client") from Slinky?", isPresented: $confirmRemove) {
             Button("Remove", role: .destructive) {
@@ -98,7 +98,7 @@ struct HandoffSheet: View {
                 }
             }
         }
-        .frame(minHeight: 200)
+        .frame(minHeight: 110)
     }
 
     private func row(_ entry: HandoffEntry, handoff: Handoff, outside: [String], removable: Bool) -> some View {
