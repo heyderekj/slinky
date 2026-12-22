@@ -24,7 +24,10 @@ extension AppModel {
         let groups = document.handoffGroups(handoff)
         let count = groups.reduce(0) { $0 + $1.entries.count }
         let ids = groups.flatMap { [$0.project].compactMap { $0 } + $0.entries.map(\.id) }
-        let saved = change("Removed \(project.name). It's in Recently Deleted for 30 days.", undo: .records(name: "Remove Client"),
+        // Everything else that went with it: other projects, and library items one by one.
+        let others = groups.reduce(0) { $0 + ($1.project == nil ? $1.entries.count : $1.project == project.id ? 0 : 1) }
+        let what = others == 0 ? "\(project.name). It's" : "\(project.name) and \(counted(others, "other item")). They're"
+        let saved = change("Removed \(what) in Recently Deleted for 30 days.", undo: .records(name: "Remove Client"),
                            activity: ActivityEntry(action: .handedOff, names: [project.name], detail: "\(counted(count, "item")), by name", itemIDs: ids),
                            toastStyle: .removed) { doc in
             doc.trashHandoff(handoff)
