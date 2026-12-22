@@ -29,11 +29,33 @@ struct HostPushSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Send \(project?.name ?? "") to a Host").font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-            Text("Slinky uses the host's own command-line tool, signed in as you. Values go to that service; you'll see which ones before anything is sent.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: 0) {
+            SheetHero(project: project?.name ?? "", title: "Send \(project?.name ?? "") to \(host.title)",
+                      detail: "Values go to \(host.title) through its own command-line tool, signed in as you. You choose which ones before anything is sent.") {
+                ServiceIcon(subject: IconSubject(name: host.title, choice: .service(host.serviceID)), size: 52)
+                    .id(host)
+                    .transition(.opacity)
+            }
+            .animation(.smooth(duration: 0.25), value: host)
+            content
+                .padding(.horizontal, 22)
+                .padding(.top, 4)
+                .padding(.bottom, 22)
+        }
+        .frame(width: 540, height: 680)
+        .onAppear {
+            reset()
+            hostChanged()
+        }
+        .onChange(of: env) { reset() }
+        .onChange(of: host) { hostChanged() }
+        // A comparison belongs to the place it was made with.
+        .onChange(of: target) { remote = nil }
+        .onChange(of: gitHubEnvironment) { remote = nil }
+    }
 
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 14) {
             Form {
                 Picker("Host", selection: $host) {
                     ForEach(HostPush.Host.allCases) { Text($0.title).tag($0) }
@@ -57,6 +79,8 @@ struct HostPushSheet: View {
             }
             .formStyle(.grouped)
             .scrollDisabled(true)
+            // The form's own side margins, so it lines up with everything else in the sheet.
+            .padding(.horizontal, -20)
             .frame(height: host == .github ? 184 : host.targetLabel != nil || host == .vercel || host == .netlify ? 168 : 128)
 
             if folder == nil {
@@ -72,24 +96,17 @@ struct HostPushSheet: View {
                         Button("Compare with \(host.title)") { compare() }.disabled(working || !targetReady).controlSize(.small)
                     }
                 }
-                List(names, id: \.self) { name in
-                    HStack {
-                        let accepted = accepts(name)
-                        Toggle(isOn: Binding(get: { accepted && chosen.contains(name) }, set: { on in if on { chosen.insert(name) } else { chosen.remove(name) } })) {
-                            Text(name).font(.system(.body, design: .monospaced)).lineLimit(1).truncationMode(.middle).help(name)
-                        }
-                        .disabled(!accepted)
-                        Spacer()
-                        if !accepted {
-                            Text(name.uppercased().hasPrefix("GITHUB_") ? "GitHub keeps names starting with GITHUB_ for itself" : "GitHub doesn't accept this name")
-                                .font(.caption).foregroundStyle(.secondary)
-                        } else if let remote {
-                            Text(remote.contains(name) ? "replaces the host's" : "new on the host")
-                                .font(.caption).foregroundStyle(remote.contains(name) ? Color.attention : Color.secondary)
+                ScrollView {
+                    FieldCard {
+                        ForEach(Array(names.enumerated()), id: \.element) { index, name in
+                            if index > 0 { Divider().padding(.leading, 78) }
+                            row(name)
                         }
                     }
+                    .padding(1)   // the card's hairline edge
                 }
-                .frame(minHeight: 140)
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(minHeight: 120)
                 if let remote {
                     let extra = remote.subtracting(names).sorted()
                     if !extra.isEmpty {
@@ -98,6 +115,7 @@ struct HostPushSheet: View {
                 }
             }
 
+            Spacer(minLength: 0)
             if let message { Text(message).font(.callout).foregroundStyle(.secondary).textSelection(.enabled) }
 
             HStack {
@@ -111,17 +129,34 @@ struct HostPushSheet: View {
             }
             .dialogButtons()
         }
-        .padding(22)
-        .frame(width: 520, height: 600)
-        .onAppear {
-            reset()
-            hostChanged()
+    }
+
+    private func row(_ name: String) -> some View {
+        let accepted = accepts(name)
+        return HStack(spacing: 10) {
+            Toggle(name, isOn: Binding(get: { accepted && chosen.contains(name) },
+                                       set: { on in if on { chosen.insert(name) } else { chosen.remove(name) } }))
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+                .disabled(!accepted)
+            SheetRowIcon(subject: project?.variables.first { $0.name == name }?.iconSubject, symbol: "key")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.body.monospaced().weight(.semibold)).lineLimit(1).truncationMode(.middle).help(name)
+                if !accepted {
+                    Text(name.uppercased().hasPrefix("GITHUB_") ? "GitHub keeps names starting with GITHUB_ for itself" : "GitHub doesn't accept this name")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            .opacity(accepted ? 1 : 0.6)
+            Spacer(minLength: 8)
+            if accepted, let remote {
+                Text(remote.contains(name) ? "Replaces the host's" : "New on the host")
+                    .font(.subheadline).foregroundStyle(remote.contains(name) ? Color.attention : Color.secondary)
+                    .fixedSize()
+            }
         }
-        .onChange(of: env) { reset() }
-        .onChange(of: host) { hostChanged() }
-        // A comparison belongs to the place it was made with.
-        .onChange(of: target) { remote = nil }
-        .onChange(of: gitHubEnvironment) { remote = nil }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
 
     /// What will really go: the chosen names, without any the host refuses.

@@ -7,6 +7,7 @@ struct HandoffSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let projectID: UUID
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var message: String?
     @State private var confirmRemove = false
 
@@ -17,34 +18,29 @@ struct HandoffSheet: View {
         let groups = model.document.handoffGroups(handoff)
         let keys = groups.flatMap(\.toReplace)
         let left = keys.filter { !handoff.done.contains($0.id) }.count
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Hand Off \(project?.name ?? "")").font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-            Text("Send your client the list of key names, check off each key once it's been replaced, then remove their things from Slinky. The list never includes a value.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-
-            HStack {
-                Text(keys.isEmpty ? "No keys to replace" : "\(keys.count - left) of \(keys.count) replaced")
-                    .font(.headline)
-                    .monospacedDigit()
-                Spacer()
-                includeMenu(handoff)
+        VStack(spacing: 0) {
+            SheetHero(project: project?.name ?? "", title: "Hand Off \(project?.name ?? "")",
+                      detail: "Send your client the list of keys, check off each one once it's replaced, then remove their things from Slinky. The list has names only, never values.") {
+                SymbolTile(symbol: "person")
             }
-
-            list(groups, handoff: handoff, outside: model.placesOutside(handoff))
-
-            if let message { Text(message).font(.callout).foregroundStyle(.secondary) }
-
-            HStack {
-                Button("Remove from Slinky…", role: .destructive) { confirmRemove = true }.glassButton()
-                Spacer()
-                Button("Copy List") { copy(groups, handoff) }.glassButton()
-                Button("Save List…") { save(groups, handoff) }.glassButton()
-                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction).glassProminentButton()
+            VStack(alignment: .leading, spacing: 14) {
+                progress(total: keys.count, left: left, handoff)
+                list(groups, handoff: handoff, outside: model.placesOutside(handoff))
+                if let message { Text(message).font(.callout).foregroundStyle(.secondary) }
+                HStack {
+                    Button("Remove from Slinky…", role: .destructive) { confirmRemove = true }.glassButton()
+                    Spacer()
+                    Button("Copy List") { copy(groups, handoff) }.glassButton()
+                    Button("Save List…") { save(groups, handoff) }.glassButton()
+                    Button("Done") { dismiss() }.keyboardShortcut(.defaultAction).glassProminentButton()
+                }
+                .dialogButtons()
             }
-            .dialogButtons()
+            .padding(.horizontal, 22)
+            .padding(.top, 8)
+            .padding(.bottom, 22)
         }
-        .padding(22)
-        .frame(width: 600, height: min(600, 310 + CGFloat(keys.count) * 48))
+        .frame(width: 600, height: height(groups))
         .onExitCommand { dismiss() }
         .confirmationDialog("Remove \(project?.name ?? "this client") from Slinky?", isPresented: $confirmRemove) {
             Button("Remove", role: .destructive) {
@@ -54,6 +50,42 @@ struct HandoffSheet: View {
         } message: {
             Text(removal(groups, left: left, handoff))
         }
+    }
+
+    /// As tall as a short list needs, up to a size that fits a small MacBook; longer lists scroll.
+    private func height(_ groups: [HandoffGroup]) -> CGFloat {
+        let rows = groups.reduce(CGFloat(0)) { h, g in h + 46 + CGFloat(g.toReplace.count) * 50 + (g.settings.isEmpty ? 0 : 40) }
+        return min(680, max(420, 340 + rows))
+    }
+
+    /// How far along it is: the count, and a bar that fills as keys are checked off.
+    private func progress(total: Int, left: Int, _ handoff: Handoff) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 6) {
+                if total > 0, left == 0 {
+                    Image(systemName: "checkmark.circle").foregroundStyle(Color.done).drawOnTransition()
+                }
+                Text(total == 0 ? "No keys to replace" : left == 0 ? "Every key is replaced" : "\(total - left) of \(total) replaced")
+                    .font(.headline)
+                    .monospacedDigit()
+                    .contentTransition(.numericText(value: Double(total - left)))
+                Spacer()
+                includeMenu(handoff)
+            }
+            if total > 0 {
+                Capsule().fill(Color.secondary.opacity(0.14))
+                    .overlay(alignment: .leading) {
+                        GeometryReader { g in
+                            Capsule().fill(Color.accentColor.gradient)
+                                .frame(width: left == total ? 0 : max(6, g.size.width * CGFloat(total - left) / CGFloat(total)))
+                        }
+                    }
+                    .frame(height: 6)
+                    .accessibilityHidden(true)
+            }
+        }
+        .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: left)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: total)
     }
 
     /// What removing does, and what it doesn't.
@@ -74,58 +106,93 @@ struct HandoffSheet: View {
     // MARK: The list
 
     private func list(_ groups: [HandoffGroup], handoff: Handoff, outside: [UUID: [String]]) -> some View {
-        List {
-            ForEach(groups) { group in
-                Section {
-                    HStack {
-                        Text(group.title).font(.headline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                            .accessibilityAddTraits(.isHeader)
-                        Spacer()
-                        if let id = group.project, id != projectID {
-                            leaveOut(group.title) { $0.projects.remove(id) }
+        let subjects = subjects(handoff)
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 16) {
+                ForEach(groups) { group in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(group.title).font(.headline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                                .accessibilityAddTraits(.isHeader)
+                            Spacer()
+                            if let id = group.project, id != projectID {
+                                leaveOut(group.title) { $0.projects.remove(id) }.padding(.trailing, 12)
+                            }
+                        }
+                        FieldCard {
+                            ForEach(Array(group.toReplace.enumerated()), id: \.element.id) { index, entry in
+                                if index > 0 { Divider().padding(.leading, 78) }
+                                row(entry, subject: subjects[entry.id], handoff: handoff, outside: outside[entry.id] ?? [], removable: group.project == nil)
+                            }
+                            if !group.settings.isEmpty {
+                                if !group.toReplace.isEmpty { Divider().padding(.leading, 12) }
+                                note("Public settings, nothing to replace: \(group.settings.map(\.name).joined(separator: ", "))")
+                            }
+                            if group.entries.isEmpty { note("No variables saved.") }
                         }
                     }
-                    .padding(.top, 6)
-                    .listRowSeparator(.hidden)
-                    ForEach(group.toReplace) { entry in
-                        row(entry, handoff: handoff, outside: outside[entry.id] ?? [], removable: group.project == nil)
-                    }
-                    if !group.settings.isEmpty {
-                        Text("Public settings, nothing to replace: \(group.settings.map(\.name).joined(separator: ", "))")
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(3)
-                    }
-                    if group.entries.isEmpty { Text("No variables saved.").foregroundStyle(.secondary) }
                 }
             }
+            .padding(1)   // the cards' hairline edge
         }
-        .frame(minHeight: 110)
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxHeight: .infinity)
     }
 
-    private func row(_ entry: HandoffEntry, handoff: Handoff, outside: [String], removable: Bool) -> some View {
-        HStack(spacing: 10) {
-            Toggle(isOn: Binding(get: { handoff.done.contains(entry.id) }, set: { on in
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline).foregroundStyle(.secondary).lineLimit(3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12).padding(.vertical, 10)
+    }
+
+    /// What each row's icon is worked out from.
+    private func subjects(_ handoff: Handoff) -> [UUID: IconSubject] {
+        let doc = model.document
+        var out: [UUID: IconSubject] = [:]
+        for p in doc.projects where p.id == handoff.id || handoff.projects.contains(p.id) {
+            for v in p.variables { out[v.id] = v.iconSubject }
+        }
+        for k in doc.keys where handoff.items.contains(k.id) { out[k.id] = k.iconSubject }
+        for c in doc.codeSets where handoff.items.contains(c.id) { out[c.id] = c.iconSubject }
+        for k in doc.kept where handoff.items.contains(k.id) { out[k.id] = k.iconSubject }
+        for f in doc.secretFiles where handoff.items.contains(f.id) { out[f.id] = f.iconSubject }
+        return out
+    }
+
+    private func row(_ entry: HandoffEntry, subject: IconSubject?, handoff: Handoff, outside: [String], removable: Bool) -> some View {
+        let done = handoff.done.contains(entry.id)
+        return HStack(spacing: 10) {
+            Toggle("\(entry.name) is replaced", isOn: Binding(get: { done }, set: { on in
                 model.updateHandoff(projectID) { if on { $0.done.insert(entry.id) } else { $0.done.remove(entry.id) } }
-            })) {
+            }))
+            .toggleStyle(.checkbox)
+            .labelsHidden()
+            .help("Check this once it's been replaced")
+            HStack(spacing: 10) {
+                SheetRowIcon(subject: subject, symbol: "key")
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.name).font(.system(.body, design: .monospaced)).lineLimit(1).truncationMode(.middle)
-                    Text([entry.detail, entry.service].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(entry.name).font(.body.monospaced().weight(.semibold)).lineLimit(1).truncationMode(.middle).help(entry.name)
+                    Text([entry.service, entry.detail].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     if !outside.isEmpty {
                         Text("The same value is also in \(outside.prefix(3).formatted(.list(type: .and)))\(outside.count > 3 ? " and more" : "").")
-                            .font(.caption).foregroundStyle(Color.attention).lineLimit(2)
+                            .font(.subheadline).foregroundStyle(Color.attention).lineLimit(2)
                     }
                 }
             }
-            .help("Check this once it's been replaced")
+            .opacity(done ? 0.5 : 1)
             Spacer(minLength: 8)
-            if let page = entry.page, let url = URL(string: page), let service = entry.service {
+            if !done, let page = entry.page, let url = URL(string: page), let service = entry.service {
                 Button("Open \(service)") { NSWorkspace.shared.open(url) }
                     .controlSize(.small)
                     .help("Opens \(service), where a new one is made and the old one is turned off")
             }
             if removable { leaveOut(entry.name) { $0.items.remove(entry.id) } }
         }
-        .padding(.vertical, 2)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: done)
     }
 
     private func leaveOut(_ name: String, _ edit: @escaping (inout Handoff) -> Void) -> some View {

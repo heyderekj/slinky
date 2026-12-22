@@ -101,11 +101,13 @@ enum SnapshotRunner {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
         app.finishLaunching()
+        // `--dark` draws them in dark mode.
+        app.appearance = NSAppearance(named: CommandLine.arguments.contains("--dark") ? .darkAqua : .aqua)
         let out = URL(fileURLWithPath: folder, isDirectory: true)
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let model = AppModel.shared
         for shot in shots where only == nil || shot.name.contains(only!) {
-            for size in shot.sheet == nil ? sizes : [CGSize(width: 600, height: 600)] {
+            for size in shot.sheet == nil ? sizes : [CGSize(width: 600, height: 680)] {
                 model.startDemo(shot.fixture)
                 shot.setup(model)
                 let content = shot.sheet?(model) ?? AnyView(RootView())

@@ -20,6 +20,17 @@ nonisolated enum HostPush {
             }
         }
 
+        /// Its entry in the service catalog, for its logo.
+        var serviceID: String {
+            switch self {
+            case .vercel: "vercel"
+            case .netlify: "netlify"
+            case .workers, .pages: "cloudflare"
+            case .fly: "fly"
+            case .github: "githubactions"
+            }
+        }
+
         /// The tool that has to be installed (and signed in).
         var tool: String {
             switch self {
