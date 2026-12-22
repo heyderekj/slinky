@@ -163,22 +163,27 @@ enum SnapshotRunner {
                 shot.setup(model)
                 // A sheet's window paints its own ground, which a picture of the view alone would leave out.
                 let content = shot.sheet.map { AnyView($0(model).background(Color(nsColor: .windowBackgroundColor))) } ?? AnyView(RootView())
-                let window = NSWindow(contentRect: NSRect(origin: CGPoint(x: -20_000, y: -20_000), size: size),
+                let window = OffscreenWindow(contentRect: NSRect(origin: CGPoint(x: -20_000, y: -20_000), size: size),
                                       styleMask: shot.sheet == nil ? [.titled, .fullSizeContentView] : [.borderless],   // sheets have no title bar
                                       backing: .buffered, defer: false)
                 window.titlebarAppearsTransparent = true
                 let host = NSHostingView(rootView: content.symbolVariant(.fill).environment(model))
                 host.frame = NSRect(origin: .zero, size: size)
                 window.contentView = host
+                window.setFrameOrigin(OffscreenWindow.origin)
+                window.ignoresMouseEvents = true
                 window.orderFrontRegardless()
                 RunLoop.main.run(until: Date().addingTimeInterval(1.2))
                 host.layoutSubtreeIfNeeded()
                 if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
                     host.cacheDisplay(in: host.bounds, to: rep)
+                    if shot.sheet == nil, !model.panelOpen { ReviewShots.drawSidebar(of: host, into: rep) }
+                    app.appearance?.performAsCurrentDrawingAppearance { ReviewShots.fillBehind(rep) }
                     let file = out.appendingPathComponent("\(shot.name)-\(Int(size.width))\(dark ? "-dark" : "").png")
                     try? rep.representation(using: .png, properties: [:])?.write(to: file)
                 }
                 window.orderOut(nil)
+                window.contentView = nil
             }
         }
     }

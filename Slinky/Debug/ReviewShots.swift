@@ -3,6 +3,27 @@ import AppKit
 import SlinkyCoreShared
 import SwiftUI
 
+/// macOS moves a titled window back onto the screen when it's shown. This one stays where it's put, off screen, and
+/// never takes a click, so drawing the pictures doesn't get in anyone's way.
+final class OffscreenWindow: NSWindow {
+    static let origin = CGPoint(x: -20_000, y: -20_000)
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+
+    /// Opening a sheet still pulls both windows onto the screen, so they're clear there. The window's own drawing
+    /// (`cacheDisplay`) ignores this; a picture from the window server wouldn't, so `live` leaves it off.
+    var clearSheets = false
+    override func beginSheet(_ sheetWindow: NSWindow, completionHandler handler: ((NSApplication.ModalResponse) -> Void)? = nil) {
+        func clear() {
+            for w in [self, sheetWindow] { w.ignoresMouseEvents = true; if clearSheets { w.alphaValue = 0 } }
+        }
+        clear()
+        super.beginSheet(sheetWindow, completionHandler: handler)
+        clear()
+    }
+}
+
 /// Debug builds: `Slinky --render-review <folder> [--dark] [--only name]` draws the screens `SnapshotRunner` leaves
 /// out (lock, Settings, Help, People, Quick Access, menu bar, import and the smaller sheets) and the main screens in a
 /// real window with its toolbar. Demo data only. With permission to record the screen the pictures come from the
@@ -71,13 +92,17 @@ enum ReviewShots {
             root("panel-edit-project") { m in m.editing = m.document.projects.first.map { .project($0.id) } },
             root("panel-new-project") { m in m.review = FolderReview(target: .newProject) },
             root("panel-import") { m in
-                var r = Importer.Result()
-                r.candidates = [
-                    .init(name: "Stripe secret key", kind: .key(provider: "Stripe", isLive: true, expires: nil), value: "sk_live_EXAMPLE0000004f2a", source: "1Password · Work"),
-                    .init(name: "GitHub backup codes", kind: .codes(["ex000-mpl00", "ex001-mpl01"]), value: "ex000-mpl00\nex001-mpl01", source: "1Password · Personal"),
-                    .init(name: "Resend", kind: .key(provider: "Resend", isLive: false, expires: nil), value: "re_EXAMPLE00000000", source: "1Password · Work"),
-                    .init(name: "Apple Account recovery key", kind: .recoveryKey(.recoveryKey), value: "R7KQ-EXAM-PLE0-1111", source: "1Password · Personal"),
+                // Importer's own initializers are internal to the package: read four fake rows, then fill them in.
+                var r = Importer.csv("name,value\n" + (1...4).map { "Item \($0),sk_live_EXAMPLEEXAMPLE000\($0)" }.joined(separator: "\n"), source: "Example")
+                let rows: [(name: String, kind: Importer.Candidate.Kind, value: String, source: String)] = [
+                    ("Stripe secret key", .key(provider: "Stripe", isLive: true, expires: nil), "sk_live_EXAMPLE0000004f2a", "1Password · Work"),
+                    ("GitHub backup codes", .codes(["ex000-mpl00", "ex001-mpl01"]), "ex000-mpl00\nex001-mpl01", "1Password · Personal"),
+                    ("Resend", .key(provider: "Resend", isLive: false, expires: nil), "re_EXAMPLE00000000", "1Password · Work"),
+                    ("Apple Account recovery key", .recoveryKey(.recoveryKey), "R7KQ-EXAM-PLE0-1111", "1Password · Personal"),
                 ]
+                for (i, row) in zip(r.candidates.indices, rows) {
+                    (r.candidates[i].name, r.candidates[i].kind, r.candidates[i].value, r.candidates[i].source) = (row.name, row.kind, row.value, row.source)
+                }
                 r.skippedPasswords = 214
                 m.importing = r
             },
@@ -104,6 +129,29 @@ enum ReviewShots {
         ] + SettingsView.Pane.allCases.map(settings)
     }
 
+    /// The sidebar's list sits in the system's glass, which the window's own drawing leaves blank: draw its rows on top.
+    static func drawSidebar(of view: NSView, into rep: NSBitmapImageRep) {
+        func tables(_ v: NSView) -> [NSTableView] { (v as? NSTableView).map { [$0] } ?? v.subviews.flatMap(tables) }
+        for table in tables(view) where table.convert(table.bounds, to: nil).minX < 1 && table.bounds.width < 400 {
+            let part = table.visibleRect
+            guard let rows = table.bitmapImageRepForCachingDisplay(in: part), let g = NSGraphicsContext(bitmapImageRep: rep) else { continue }
+            table.cacheDisplay(in: part, to: rows)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = g
+            rows.draw(in: table.convert(part, to: nil), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
+            NSGraphicsContext.restoreGraphicsState()
+        }
+    }
+
+    /// Glass comes out clear: put the window's own color behind it.
+    static func fillBehind(_ rep: NSBitmapImageRep) {
+        guard let g = NSGraphicsContext(bitmapImageRep: rep) else { return }
+        g.cgContext.setBlendMode(.destinationOver)
+        g.cgContext.setFillColor(NSColor(Color.surface).cgColor)
+        g.cgContext.fill(CGRect(origin: .zero, size: rep.size))
+        g.flushGraphics()
+    }
+
     static func run(folder: String, only: String?) {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
@@ -125,7 +173,7 @@ enum ReviewShots {
             model.lockNote = nil
             shot.setup(model)
             let content = AnyView(shot.view(model).symbolVariant(.fill).environment(model).environment(Preferences.shared))
-            let window = NSWindow(contentRect: NSRect(origin: CGPoint(x: -20_000, y: -20_000), size: shot.size),
+            let window = OffscreenWindow(contentRect: NSRect(origin: CGPoint(x: -20_000, y: -20_000), size: shot.size),
                                   styleMask: shot.frame == .plain ? [.borderless] : [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                                   backing: .buffered, defer: false)
             window.titlebarAppearsTransparent = true
@@ -134,6 +182,10 @@ enum ReviewShots {
                 ? NSHostingController(rootView: AnyView(Color.surface.sheet(isPresented: .constant(true)) { content }))
                 : NSHostingController(rootView: content)
             window.setContentSize(shot.size)
+            window.setFrameOrigin(OffscreenWindow.origin)
+            window.ignoresMouseEvents = true
+            window.clearSheets = !live
+            if shot.frame == .sheet, !live { window.alphaValue = 0 }
             window.orderFrontRegardless()
             RunLoop.main.run(until: Date().addingTimeInterval(shot.fixture == .empty ? 14 : 2))   // the empty state plays, then rests
             let target = shot.frame == .sheet ? window.attachedSheet : window
@@ -146,10 +198,15 @@ enum ReviewShots {
                 try? p.run()
                 p.waitUntilExit()
             } else if let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
-                view.cacheDisplay(in: view.bounds, to: rep)
+                app.appearance?.performAsCurrentDrawingAppearance {
+                    view.cacheDisplay(in: view.bounds, to: rep)
+                    if !model.panelOpen { drawSidebar(of: view, into: rep) }
+                    fillBehind(rep)
+                }
                 try? rep.representation(using: .png, properties: [:])?.write(to: file)
             }
             window.orderOut(nil)
+            window.contentViewController = nil   // or every earlier shot keeps redrawing, and panels don't open in time
         }
     }
 }
