@@ -489,6 +489,24 @@ struct ProjectScanTests {
         #expect(one.envFiles.map(\.environment) == [.preview])
     }
 
+    @Test func envFilesNamedTheOtherWayAround() throws {
+        for name in [".env", ".env.local", "test.env", "prod.env", "API.ENV", ".dev.vars"] { #expect(ProjectScan.isEnvFile(name), "\(name)") }
+        for name in ["env", "notes.txt", "environment.swift", "AuthKey_EXAMPLE.p8"] { #expect(!ProjectScan.isEnvFile(name), "\(name)") }
+        #expect(ProjectScan.isExample("example.env"))
+        #expect(!ProjectScan.isExample("test.env"))
+        #expect(ProjectScan.environmentHint(for: "test.env") == nil)   // it doesn't say, so the open tab decides
+        #expect(ProjectScan.environmentHint(for: "prod.env") == .production)
+        #expect(ProjectScan.environmentHint(for: "dev.env") == .local)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("slinky-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("test.env")
+        try "KEY=EXAMPLE # about it".write(to: file, atomically: true, encoding: .utf8)
+        let line = try #require(ProjectScan.scan(file: file).envFiles.first?.lines.first)
+        #expect(line.name == "KEY")
+        #expect(line.note == "about it")
+    }
+
     @Test func gitignoreNegationAndAnchors() {
         #expect(ProjectScan.isIgnored(".env", by: ["/.env"]))
         #expect(ProjectScan.isIgnored(".env.local", by: [".env*"]))

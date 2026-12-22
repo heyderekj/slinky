@@ -944,7 +944,8 @@ final class AppModel {
     }
 
     /// A dropped or picked file becomes a secret file in the vault (256 KB at most). App Store Connect keys
-    /// get their Key ID from the file name, then Edit opens for the Issuer ID.
+    /// get their Key ID from the file name, then Edit opens for the Issuer ID. In a project, the project stays on
+    /// screen and the message says where the file went.
     func addFile(_ url: URL) {
         guard isUnlocked else { return }
         guard let data = try? Data(contentsOf: url) else { show("Couldn't read \(url.lastPathComponent).", style: .info); return }
@@ -957,11 +958,18 @@ final class AppModel {
         if kind == .appStoreConnectKey, let id = SecretFile.keyID(fromFilename: url.lastPathComponent) { fields["Key ID"] = id }
         let name = kind == .appStoreConnectKey ? "App Store Connect API key" : (url.deletingPathExtension().lastPathComponent)
         let file = SecretFile(name: name, filename: url.lastPathComponent, kind: kind, data: data, fields: fields)
-        animated { change("Saved \(url.lastPathComponent) to Slinky. You can move the original to the Trash.") { $0.secretFiles.insert(file, at: 0) } }
+        animated { change("Saved \(url.lastPathComponent) to Keys & Tokens. You can move the original to the Trash.") { $0.secretFiles.insert(file, at: 0) } }
         Sounds.play(.saved)
-        selection = .library(.keys)
-        librarySelection = .file(file.id)
+        if !isShowingProject {
+            selection = .library(.keys)
+            librarySelection = .file(file.id)
+        }
         if kind == .appStoreConnectKey, file.fields["Issuer ID"] == nil { editing = .file(file.id) }
+    }
+
+    /// Whether a project is on screen. Bringing something in from there doesn't leave it.
+    var isShowingProject: Bool {
+        if case .project? = selection { true } else { false }
     }
 
     func deleteKept(_ id: UUID) {
@@ -1134,7 +1142,7 @@ final class AppModel {
         let summary = FolderChanges.Summary(new: items.count, unchanged: unchanged, skipped: skipped)
         let entry = ActivityEntry(action: .imported, names: items.map(\.name), detail: file.map { "from \($0)" } ?? "")
         var saved = false
-        animated { saved = change("Imported: \(summary.text).", undo: .records(name: "Import", undone: "Took back the import."),
+        animated { saved = change("Imported: \(summary.text)." + (isShowingProject ? " Find them in All." : ""), undo: .records(name: "Import", undone: "Took back the import."),
                                   activity: entry, toastStyle: .success) { doc in
             for item in items {
                 switch item.kind {
@@ -1150,7 +1158,7 @@ final class AppModel {
         } }
         guard saved else { return false }
         Sounds.play(.imported)
-        selection = .library(.all)
+        if !isShowingProject { selection = .library(.all) }
         return true
     }
 
