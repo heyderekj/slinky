@@ -17,6 +17,11 @@ enum Entry {
             SnapshotRunner.run(folder: args[i + 1], only: only)
             exit(0)
         }
+        if let i = args.firstIndex(of: "--render-review"), i + 1 < args.count {
+            let only = args.firstIndex(of: "--only").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+            ReviewShots.run(folder: args[i + 1], only: only)
+            exit(0)
+        }
         #endif
         SlinkyApp.main()
     }
