@@ -6,7 +6,7 @@ struct HostPushSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let projectID: UUID
-    @State private var host: HostPush.Host = .vercel
+    @State private var host: HostPush.Host
     @State private var env: AppEnvironment = .production
     @State private var target = ""
     @State private var gitHubEnvironment = ""
@@ -14,6 +14,11 @@ struct HostPushSheet: View {
     @State private var remote: Set<String>?
     @State private var working = false
     @State private var message: String?
+
+    init(projectID: UUID, host: HostPush.Host = .vercel) {
+        self.projectID = projectID
+        _host = State(initialValue: host)
+    }
 
     private var project: Project? { model.document.projects.first { $0.id == projectID } }
     private var folder: String? { project?.folders.first }

@@ -12,6 +12,8 @@ enum SnapshotRunner {
         let name: String
         let fixture: DemoFixture
         let setup: @MainActor (AppModel) -> Void
+        /// A sheet to draw by itself: sheets open in their own window, so the main window's picture leaves them out.
+        var sheet: (@MainActor (AppModel) -> AnyView)?
     }
 
     static let sizes: [CGSize] = [CGSize(width: 880, height: 560), CGSize(width: 1100, height: 680), CGSize(width: 1440, height: 900)]
@@ -37,6 +39,16 @@ enum SnapshotRunner {
             },
             Shot(name: "review-new", fixture: .worst) { m in m.review = FolderReview(target: .newProject, scans: DemoFixture.reviewScans(for: nil)) },
             Shot(name: "project", fixture: .worst) { m in m.selection = m.document.projects.first.map { .project($0.id) } },
+            Shot(name: "handoff", fixture: .worst) { m in
+                guard let p = m.document.projects.first else { return }
+                m.updateHandoff(p.id) { h in
+                    h.projects = Set(m.document.projects.dropFirst().prefix(1).map(\.id))
+                    h.items = Set(m.document.keys.prefix(2).map(\.id) + m.document.codeSets.prefix(1).map(\.id))
+                    h.done = Set(p.variables.prefix(2).map(\.id))
+                }
+            } sheet: { m in AnyView(HandoffSheet(projectID: m.document.projects[0].id)) },
+            Shot(name: "handoff-small", fixture: .one) { _ in } sheet: { m in AnyView(HandoffSheet(projectID: m.document.projects[0].id)) },
+            Shot(name: "host-github", fixture: .worst) { _ in } sheet: { m in AnyView(HostPushSheet(projectID: m.document.projects[0].id, host: .github)) },
             Shot(name: "health", fixture: .worst) { m in m.selection = .attention },
             Shot(name: "activity", fixture: .worst) { m in m.selection = .activity },
             Shot(name: "trash", fixture: .worst) { m in m.selection = .trash },
@@ -87,13 +99,14 @@ enum SnapshotRunner {
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let model = AppModel.shared
         for shot in shots where only == nil || shot.name.contains(only!) {
-            for size in sizes {
+            for size in shot.sheet == nil ? sizes : [CGSize(width: 600, height: 600)] {
                 model.startDemo(shot.fixture)
                 shot.setup(model)
+                let content = shot.sheet?(model) ?? AnyView(RootView())
                 let window = NSWindow(contentRect: NSRect(origin: CGPoint(x: -20_000, y: -20_000), size: size),
                                       styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
                 window.titlebarAppearsTransparent = true
-                let host = NSHostingView(rootView: RootView().symbolVariant(.fill).environment(model))
+                let host = NSHostingView(rootView: content.symbolVariant(.fill).environment(model))
                 host.frame = NSRect(origin: .zero, size: size)
                 window.contentView = host
                 window.orderFrontRegardless()
