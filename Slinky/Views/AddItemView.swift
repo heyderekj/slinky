@@ -762,7 +762,7 @@ struct AddItemPanel: View {
             set.service = service
             model.addCodeSet(set)
         case .project:
-            let lines = envLines.count > 1 ? envLines : [DotEnvLine(name: label, value: singleValue)]
+            let lines = envLines.count > 1 ? envLines : [DotEnvLine(name: label, value: singleValue, note: envLines.first?.note)]
             switch project {
             case let .existing(id): model.addVariables(lines, to: .existing(id), env: env, note: savedNote, link: savedLink)
             case .new: model.addVariables(lines, to: .new(newProjectName.trimmingCharacters(in: .whitespaces)), env: env,
@@ -838,7 +838,7 @@ struct AddItemPanel: View {
 
     private var codes: [String] {
         if case let .recoveryCodes(found)? = detection?.kind { return found }
-        return RecoveryCodes.extract(text)
+        return RecoveryCodes.extract(text, minimum: 2)   // what Save needs
     }
 
     /// The value splits into a recognizable head (like "sk_live_"), a middle that turns into dots, and the last 4.

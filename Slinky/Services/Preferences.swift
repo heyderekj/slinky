@@ -55,6 +55,12 @@ final class Preferences {
         lockOnSleep = defaults.bool(forKey: "lockOnSleep")
         clipboardSeconds = defaults.integer(forKey: "clipboardSeconds")
         playSounds = defaults.bool(forKey: "playSounds")
+        // On macOS 27, versions before 2.0.2 turned this off by themselves (#12), so an "off" saved there says
+        // nothing about what the person wanted. Clear it once; after that the setting is theirs.
+        if #available(macOS 27, *), !defaults.bool(forKey: "menuBarSettingRepaired") {
+            defaults.removeObject(forKey: "showInMenuBar")
+            defaults.set(true, forKey: "menuBarSettingRepaired")
+        }
         showInMenuBar = defaults.bool(forKey: "showInMenuBar")
         checkForUpdates = defaults.bool(forKey: "checkForUpdates")
         loadWebsiteIcons = defaults.bool(forKey: "loadWebsiteIcons")

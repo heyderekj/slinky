@@ -9,6 +9,8 @@ public struct EnvChange: Identifiable, Sendable, Equatable {
     public struct Offer: Sendable, Equatable {
         public let source: String
         public let value: String
+        /// The file's comment about this variable, if it has one.
+        public var note: String? = nil
     }
 
     public var id: String { "\(environment.rawValue)|\(name)" }
@@ -105,12 +107,12 @@ public struct FolderChanges: Sendable, Equatable {
             var offers: [String: [EnvChange.Offer]] = [:]
             // Files in reading order (least specific first), so names come out in the order people wrote them.
             for source in here.reversed() {
-                var lastValue: [String: String] = [:]
-                for line in source.lines { lastValue[line.name] = line.value }   // a name twice in one file: the last wins
-                for line in source.lines where lastValue[line.name] != nil {
+                var last: [String: DotEnvLine] = [:]
+                for line in source.lines { last[line.name] = line }   // a name twice in one file: the last wins
+                for name in source.lines.map(\.name) {
+                    guard let line = last.removeValue(forKey: name) else { continue }
                     if offers[line.name] == nil { order.append(line.name) }
-                    offers[line.name, default: []].insert(EnvChange.Offer(source: source.id, value: lastValue[line.name]!), at: 0)
-                    lastValue[line.name] = nil
+                    offers[line.name, default: []].insert(EnvChange.Offer(source: source.id, value: line.value, note: line.note), at: 0)
                 }
             }
             for name in order {
@@ -164,20 +166,23 @@ public struct FolderChanges: Sendable, Equatable {
     }
 
     /// Writes the picked rows into `project`. Never removes a variable or a value. New names are secret unless
-    /// they're public config (`NEXT_PUBLIC_…`), with the provider Slinky recognizes. With `replaceExpected`, the
+    /// they're public config (`NEXT_PUBLIC_…`), with the provider Slinky recognizes. A file's comment becomes the
+    /// variable's note when it has none; a note someone wrote is never replaced. With `replaceExpected`, the
     /// project expects exactly what the example files list (when they list anything); otherwise names are added.
     @discardableResult
     public func apply(_ picks: Picks, to project: inout Project, replaceExpected: Bool = false, now: Date = .now) -> Summary {
         let summary = summary(for: picks)
         for c in changes where picks.rows.contains(c.id) {
             guard [.new, .changed].contains(status(of: c, picks)), let offer = c.offer(picking: picks.sources[c.id]) else { continue }
+            let note = offer.note ?? c.offers.lazy.compactMap(\.note).first
             if let i = project.variables.firstIndex(where: { $0.name == c.name }) {
+                if project.variables[i].note?.isEmpty ?? true { project.variables[i].note = note }
                 project.variables[i].setValue(offer.value, in: c.environment)
                 project.variables[i].updated = now
             } else {
                 project.variables.append(Variable(name: c.name, values: [c.environment: offer.value],
                                                   isPlain: DotEnv.isPlainName(c.name),
-                                                  provider: Detector.detect(offer.value)?.provider, now: now))
+                                                  provider: Detector.detect(offer.value)?.provider, note: note, now: now))
             }
         }
         if replaceExpected, !expected.isEmpty {

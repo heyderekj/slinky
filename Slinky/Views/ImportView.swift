@@ -7,7 +7,7 @@ extension AppModel {
     /// file or a folder opens the folder review.
     func beginImport() {
         let panel = NSOpenPanel()
-        panel.message = "Choose an export from another app (.1pux, .csv or .txt), or a .env file. Slinky picks out keys, tokens and recovery codes, and skips passwords."
+        panel.message = "Choose a .1pux, .csv, .txt or .env file."
         panel.prompt = "Read File"
         panel.showsHiddenFiles = true   // .env files start with a dot
         panel.canChooseDirectories = true

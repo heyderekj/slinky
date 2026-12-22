@@ -171,9 +171,9 @@ public struct ProjectScan: Sendable, Equatable {
         return folders.flatMap { scan($0, depth: depth, fileManager: fileManager).expected }.filter { seen.insert($0).inserted }
     }
 
-    /// `.env`, `.env.local`, `.env.production`, `.dev.vars` (Cloudflare) and the example files.
+    /// `.env`, `.env.local`, `.env.production`, `prod.env`, `.dev.vars` (Cloudflare) and the example files.
     public static func isEnvFile(_ name: String) -> Bool {
-        name == ".env" || name.hasPrefix(".env.") || name == ".dev.vars"
+        name.hasPrefix(".env.") || name.lowercased().hasSuffix(".env") || name == ".dev.vars"
     }
 
     /// Env-like files that hold something else: dotenv-vault's encrypted copy and keys, dotenvx's keys.
@@ -183,15 +183,18 @@ public struct ProjectScan: Sendable, Equatable {
     }
 
     public static func isExample(_ name: String) -> Bool {
-        [".example", ".sample", ".template", ".dist"].contains { name.lowercased().hasSuffix($0) }
+        let n = name.lowercased()
+        return [".example", ".sample", ".template", ".dist"].contains { n.hasSuffix($0) }
+            || ["example.env", "sample.env", "template.env"].contains(n)
     }
 
-    /// The environment a file name says, or nil when it doesn't say (`.env`, `.dev.vars`).
+    /// The environment a file name says, or nil when it doesn't say (`.env`, `.dev.vars`, `api.env`).
     public static func environmentHint(for name: String) -> AppEnvironment? {
         let n = (name as NSString).lastPathComponent.lowercased()
         if n == ".env" || n == ".dev.vars" { return nil }
         if n.contains("prod") { return .production }
         if n.contains("preview") || n.contains("staging") || n.contains("stage") { return .preview }
+        if n.hasSuffix(".env"), !["dev.env", "development.env", "local.env"].contains(n) { return nil }
         return .local
     }
 

@@ -69,7 +69,7 @@ extension AppModel {
                     review = FolderReview(target: .project(id), file: file, environmentHint: environment)
                 }
             } else {
-                keyFiles.forEach(addFile)
+                keyFiles.forEach { addFile($0, opening: false) }
             }
         case .window, .projects:
             if let folder = folders.first {
@@ -80,7 +80,7 @@ extension AppModel {
                 review = linkedProject(for: folder).map { FolderReview(target: .project($0), file: file) }
                     ?? FolderReview(target: .newProject, folders: [folder])
             } else {
-                keyFiles.forEach(addFile)
+                keyFiles.forEach { addFile($0) }
             }
         }
     }
@@ -120,7 +120,7 @@ extension AppModel {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.prompt = "Link"
-        panel.message = "Choose the project's folder. Slinky reads its .env files and shows what would change. It never changes them."
+        panel.message = "Slinky reads the folder's .env files and never changes them."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         review = FolderReview(target: .project(projectID), folders: [url])
     }

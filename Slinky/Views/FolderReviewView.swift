@@ -529,7 +529,7 @@ struct FolderReviewPanel: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.prompt = "Choose"
-        panel.message = "Choose the project folder. Slinky reads its .env files and never changes them."
+        panel.message = "Slinky reads the folder's .env files and never changes them."
         if panel.runModal() == .OK, let url = panel.url { read(folders: [url]) }
     }
 

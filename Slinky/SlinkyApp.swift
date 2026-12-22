@@ -151,8 +151,10 @@ struct SlinkyApp: App {
         .restorationBehavior(.disabled)
 
         // On macOS 27 the AppKit status item takes over (StatusItemController), for menu bar keyboard navigation.
+        // This one stays hidden there, and SwiftUI writes that back through the binding: ignore it, or the setting
+        // turns itself off (#12).
         MenuBarExtra(isInserted: Binding(get: { prefs.showInMenuBar && !Self.expandedStatusItem },
-                                         set: { prefs.showInMenuBar = $0 })) {
+                                         set: { if !Self.expandedStatusItem { prefs.showInMenuBar = $0 } })) {
             MenuBarStack().symbolVariant(.fill).environment(model)
         } label: {
             Image(nsImage: MenuBarIcon.image)
@@ -249,7 +251,7 @@ struct RootView: View {
 func addSecretFile() {
     let panel = NSOpenPanel()
     panel.title = "Add a Secret File"
-    panel.message = "Like an App Store Connect key (.p8), a certificate, or a service-account JSON. Up to 256 KB."
+    panel.message = "Choose a key file, like a .p8 or .pem, up to 256 KB."
     panel.allowsMultipleSelection = true
     panel.canChooseDirectories = false
     guard panel.runModal() == .OK else { return }

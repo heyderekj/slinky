@@ -99,6 +99,14 @@ struct MenuBarStack: View {
     }
 }
 
+/// Choosing a row closes the panel first, as a menu does. Before macOS 27, `MenuBarExtra` looks after its own window.
+@MainActor
+enum MenuBarPanel {
+    static func close() {
+        if #available(macOS 27, *) { StatusItemController.shared.dismiss() }
+    }
+}
+
 /// A row that looks and behaves like a Tahoe menu item: icon, title, shortcut, highlight on hover.
 struct MenuRow: View {
     let icon: String
@@ -109,7 +117,7 @@ struct MenuRow: View {
     @State private var hovering = false
 
     var body: some View {
-        Button(action: action) {
+        Button { MenuBarPanel.close(); action() } label: {
             HStack(spacing: 10) {
                 Image(systemName: icon)
                     .frame(width: 18)
@@ -139,7 +147,7 @@ struct RecentRow: View {
     @State private var hovering = false
 
     var body: some View {
-        Button(action: action) {
+        Button { MenuBarPanel.close(); action() } label: {
             HStack(spacing: 9) {
                 ServiceIcon(subject: IconSubject(name: item.title, provider: item.provider), size: 22)
                 Text(item.title)

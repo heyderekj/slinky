@@ -50,6 +50,42 @@ struct DetectionTests {
         #expect(d.destination == .codes)
     }
 
+    @Test func recoveryCodeFormats() throws {
+        // Vercel, Steam, Google and six-digit codes (#9). All made up.
+        let blocks = [
+            ["a1b2c3d4-e5f6a7b8", "11223344-aabbccdd", "deadbeef-cafebabe", "0f1e2d3c-4b5a6978"],
+            ["BNC87C5", "AAAPK38", "CWSSXTR", "CC29HW6"],
+            ["1234 5678", "8765 4321", "1122 3344", "5566 7788"],
+            ["123456", "654321", "112233", "445566"],
+            ["ab12-cd34-ef56", "gh78-ij90-kl12", "mn34-op56-qr78", "st90-uv12-wx34"],
+        ]
+        for block in blocks {
+            #expect(RecoveryCodes.extract(block.joined(separator: "\n")) == block)
+            guard case let .recoveryCodes(codes)? = Detector.detect(block.joined(separator: "\n"))?.kind else {
+                Issue.record("expected codes for \(block[0])"); continue
+            }
+            #expect(codes == block)
+        }
+    }
+
+    @Test func recoveryCodesAsPagesPasteThem() {
+        // No-break spaces, typographic dashes, list numbers, columns, and a code pasted twice.
+        #expect(RecoveryCodes.extract("1234\u{00A0}5678\n8765\u{202F}4321", minimum: 2) == ["1234 5678", "8765 4321"])
+        #expect(RecoveryCodes.extract("a1b2c3d4\u{2013}e5f6a7b8\n11223344\u{2011}aabbccdd", minimum: 2) == ["a1b2c3d4-e5f6a7b8", "11223344-aabbccdd"])
+        #expect(RecoveryCodes.extract("1. 123456\n2. 654321\n3. 112233\n4. 123456", minimum: 2) == ["123456", "654321", "112233"])
+        #expect(RecoveryCodes.extract("BNC87C5  AAAPK38\nCWSS3T4\tCC29HW6") == ["BNC87C5", "AAAPK38", "CWSS3T4", "CC29HW6"])
+    }
+
+    @Test func recoveryCodesNeedEnoughAndNotJustWords() {
+        // Two are enough when the person says they're codes, never for a guess.
+        #expect(RecoveryCodes.extract("a1b2c-3d4e5\nf6a7b-8c9d0").isEmpty)
+        #expect(RecoveryCodes.extract("a1b2c-3d4e5\nf6a7b-8c9d0", minimum: 2).count == 2)
+        #expect(RecoveryCodes.extract("A long-term plan, well-known names, self-made tools and open-source code").isEmpty)
+        #expect(RecoveryCodes.extract("please restore account\nbefore tomorrow morning\ncontact support", minimum: 2).isEmpty)
+        #expect(RecoveryCodes.extract("Order 123456 shipped\nOrder 654321 shipped", minimum: 2).isEmpty)
+        #expect(RecoveryCodes.extract("00000000-0000-4000-8000-000000000001\n00000000-0000-4000-8000-000000000002", minimum: 2).isEmpty)
+    }
+
     @Test func walletSeedIsRefused() throws {
         let seed = "apple banana cherry delta eagle fable gamma hotel india juliet kilo lemon"
         #expect(try #require(Detector.detect(seed)).kind == .walletSeed)
@@ -134,6 +170,52 @@ struct DotEnvTests {
         #expect(lines[1].value == "EXAMPLE")
         #expect(lines[1].group == nil)
         #expect(lines[2].value == "line one\nline two")
+    }
+
+    @Test func commentsBecomeNotes() {
+        let text = """
+        # Payments
+
+        # deploy user (AWS) · staging account, can push to ECR · tested 2026-11
+        AWS_ID=EXAMPLE
+        AWS_SECRET=EXAMPLE2
+
+        SUPPORT_BOT=EXAMPLE # key for the support bot
+        QUOTED="EXAMPLE # not this" # but this
+        BLANK= # ask Jo for this one
+        COLOR=#fff
+        # two lines
+        # about it
+        TWO=EXAMPLE
+        # -----
+        RULE=EXAMPLE
+        """
+        let lines = DotEnv.parse(text)
+        let notes = Dictionary(uniqueKeysWithValues: lines.map { ($0.name, $0.note) })
+        #expect(notes["AWS_ID"] == "deploy user (AWS) · staging account, can push to ECR · tested 2026-11")
+        #expect(notes["AWS_SECRET"] == .some(nil))   // only the line right under the comment
+        #expect(notes["SUPPORT_BOT"] == "key for the support bot")
+        #expect(notes["QUOTED"] == "but this")
+        #expect(notes["BLANK"] == "ask Jo for this one")
+        #expect(notes["TWO"] == "two lines\nabout it")
+        #expect(notes["RULE"] == .some(nil))
+        #expect(lines.first { $0.name == "QUOTED" }?.value == "EXAMPLE # not this")
+        #expect(lines.first { $0.name == "BLANK" }?.value == "")
+        #expect(lines.first { $0.name == "COLOR" }?.value == "#fff")
+        // A heading with a blank line under it stays a heading.
+        #expect(DotEnv.parse("# Payments\n\nKEY=EXAMPLE").first?.note == nil)
+        #expect(DotEnv.parse("# Payments\n\nKEY=EXAMPLE").first?.group == "Payments")
+    }
+
+    @Test func secretsInCommentsNeverBecomeNotes() {
+        for comment in ["old key sk_live_EXAMPLEEXAMPLE1234", "OLD_KEY=EXAMPLE", "was: postgres://EXAMPLE:EXAMPLE@db/harbor",
+                        "password: EXAMPLE", "old EXAMPLE0EXAMPLE1EXAMPLE2EXAMPLE3", "backup a1b2c-3d4e5 f6a7b-8c9d0", "00000000-0000-4000-8000-00000000000a", "same as EXAMPLE_VALUE"] {
+            #expect(DotEnv.parse("# \(comment)\nKEY=EXAMPLE_VALUE").first?.note == nil, "\(comment)")
+        }
+        #expect(DotEnv.parse("KEY=EXAMPLE # was sk_live_EXAMPLEEXAMPLE1234").first?.note == nil)
+        #expect(DotEnv.parse("KEY=EXAMPLE # production").first?.note == "production")
+        #expect(DotEnv.parse("KEY=EXAMPLE # for staging-account-2026-launch-site").first?.note != nil)
+        #expect(DotEnv.parse("KEY=EXAMPLE # made at https://dash.cloudflare.com/profile/api-tokens").first?.note != nil)
     }
 
     @Test func strayQuoteDoesNotSwallowTheRest() {
@@ -407,6 +489,24 @@ struct ProjectScanTests {
         #expect(one.envFiles.map(\.environment) == [.preview])
     }
 
+    @Test func envFilesNamedTheOtherWayAround() throws {
+        for name in [".env", ".env.local", "test.env", "prod.env", "API.ENV", ".dev.vars"] { #expect(ProjectScan.isEnvFile(name), "\(name)") }
+        for name in ["env", "notes.txt", "environment.swift", "AuthKey_EXAMPLE.p8"] { #expect(!ProjectScan.isEnvFile(name), "\(name)") }
+        #expect(ProjectScan.isExample("example.env"))
+        #expect(!ProjectScan.isExample("test.env"))
+        #expect(ProjectScan.environmentHint(for: "test.env") == nil)   // it doesn't say, so the open tab decides
+        #expect(ProjectScan.environmentHint(for: "prod.env") == .production)
+        #expect(ProjectScan.environmentHint(for: "dev.env") == .local)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("slinky-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("test.env")
+        try "KEY=EXAMPLE # about it".write(to: file, atomically: true, encoding: .utf8)
+        let line = try #require(ProjectScan.scan(file: file).envFiles.first?.lines.first)
+        #expect(line.name == "KEY")
+        #expect(line.note == "about it")
+    }
+
     @Test func gitignoreNegationAndAnchors() {
         #expect(ProjectScan.isIgnored(".env", by: ["/.env"]))
         #expect(ProjectScan.isIgnored(".env.local", by: [".env*"]))
@@ -448,6 +548,20 @@ struct FolderChangesTests {
         #expect(!changes.changes.contains { $0.environment == .production })
         #expect(changes.expectedAdded == ["SAME", "BRAND_NEW"])
         #expect(changes.expectedRemoved == ["OLD_NAME"])
+    }
+
+    @Test func commentsFillEmptyNotesOnly() {
+        var p = project
+        p.variables[1].note = "Mine"   // CHANGES
+        let changes = FolderChanges.compare(p, with: [
+            source(".env", .local, "BRAND_NEW=EXAMPLE_a # from .env"),
+            source(".env.local", .local, "CHANGES=EXAMPLE_new # theirs\nBRAND_NEW=EXAMPLE_b\nONLY_PROD=EXAMPLE_l # filled in"),
+        ])
+        changes.apply(changes.defaultPicks, to: &p)
+        func note(_ name: String) -> String? { p.variables.first { $0.name == name }?.note }
+        #expect(note("CHANGES") == "Mine")
+        #expect(note("BRAND_NEW") == "from .env")   // .env.local's value, and the only comment there is
+        #expect(note("ONLY_PROD") == "filled in")
     }
 
     @Test func defaultsSkipBlanksAndPickTheMoreSpecificFile() {
@@ -740,6 +854,16 @@ struct ImportTests {
         if case let .codes(c)? = codes.candidates.first?.kind { #expect(c.count == 4) } else { Issue.record("expected codes") }
         let lines = Importer.csv("RESEND_API_KEY=re_EXAMPLEEXAMPLE\n", source: "keys")
         #expect(lines.candidates.map(\.name) == ["RESEND_API_KEY"])
+    }
+
+    @Test func csvNotesAreKept() {
+        let sheet = Importer.csv("name,value,notes\nMY_TOKEN,EXAMPLE123,Staging account\nOTHER,EXAMPLE456,old one was sk_live_EXAMPLEEXAMPLE1234\n", source: "keys")
+        #expect(sheet.candidates.first { $0.name == "MY_TOKEN" }?.note == "Staging account")
+        #expect(sheet.candidates.first { $0.name == "OTHER" }?.note == nil)   // the old key is its own item, not a note
+        let export = Importer.csv("title,url,username,password,notes\nAnthropic,https://console.anthropic.com,derek,sk-ant-EXAMPLEEXAMPLE,Support bot\n", source: "Passwords")
+        #expect(export.candidates.first?.note == "From Anthropic\nSupport bot")
+        let lines = Importer.csv("RESEND_API_KEY=re_EXAMPLEEXAMPLE # newsletter\n", source: "keys")
+        #expect(lines.candidates.first?.note == "newsletter")
     }
 
     @Test func plainNameValueSheet() {
