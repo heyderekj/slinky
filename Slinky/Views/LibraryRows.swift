@@ -593,8 +593,8 @@ private struct RotateNote: View {
 
     var body: some View {
         if model.rotationURL(for: subject) != nil {
-            Text(what == "Codes" ? "New codes: opens the page where you make them, and Edit to paste them. The old ones stop working there."
-                                 : "A new key: opens the page where you make keys, and Edit to paste it. The old one stays in Recently Deleted for 30 days, and projects using it get the new one.")
+            Text(what == "Codes" ? "Opens the page where you make them, and Edit here to paste them. The old codes stop working."
+                                 : "Opens the page where you make keys, and Edit here to paste the new one. Projects using this key get it too, and the old one stays in Recently Deleted for 30 days.")
         }
     }
 }

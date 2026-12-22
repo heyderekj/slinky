@@ -57,10 +57,11 @@ struct PeoplePicker: View {
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(Array(people.enumerated()), id: \.element.id) { index, person in
-                        if index > 0 { Divider().padding(.leading, 44) }
+                        if index > 0 { Divider().padding(.leading, 78) }
                         Toggle(isOn: Binding(get: { chosen.contains(person.id) },
                                              set: { if $0 { chosen.insert(person.id) } else { chosen.remove(person.id) } })) {
-                            HStack(spacing: 8) {
+                            HStack(spacing: 10) {
+                                Monogram(text: person.name, size: 28).padding(.leading, 4)
                                 Text(person.name).fontWeight(.medium)
                                 if person.cards.count > 1 { Text("\(person.cards.count) Macs").foregroundStyle(.secondary) }
                                 if !person.checked { Chip(text: "Code not compared", style: .warn) }
@@ -68,13 +69,12 @@ struct PeoplePicker: View {
                         }
                         .toggleStyle(.checkbox)
                         .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
                     }
                 }
             }
             // As tall as the people in it, up to five rows.
-            .frame(height: min(CGFloat(people.count) * 38 + 4, 194))
+            .frame(height: min(CGFloat(people.count) * 47, 235))
             .background(Color.paper, in: .rect(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.secondary.opacity(0.18), lineWidth: 1))
         }
@@ -357,7 +357,7 @@ struct SharedProjectSheet: View {
                 members(project, sharing).padding(.horizontal, 22).padding(.top, 6).padding(.bottom, 22)
             } else {
                 SheetHero(project: project?.name ?? "", title: "Share \(project?.name ?? "") with Your Team",
-                          detail: "Everyone you pick gets its variables, and changes anyone makes reach everyone. Slinky keeps an encrypted file in a folder your team already shares, and your sync service moves it. Slinky sends nothing anywhere itself.") {
+                          detail: "Everyone you pick gets its variables, and any changes. They travel in an encrypted file, in a folder your team already shares.") {
                     SymbolTile(symbol: "person.2")
                 }
                 start.padding(.horizontal, 22).padding(.top, 6).padding(.bottom, 22)
@@ -389,7 +389,7 @@ struct SharedProjectSheet: View {
             folderCard(folder.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? "Like a shared folder in iCloud Drive or Dropbox") {
                 Button(folder == nil ? "Choose…" : "Change…", action: chooseFolder)
             }
-            Text("Each person can open it only on Macs whose cards you added. Folders you linked stay on this Mac. Anyone with the folder can delete or replace the file, so keep a backup of your vault.")
+            Text("Your sync service moves the file; Slinky sends nothing itself. Each person can open it only on Macs whose cards you added. Folders you linked stay on this Mac. Anyone with the folder can delete or replace the file, so keep a backup of your vault.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 if working { ProgressView().controlSize(.small) }
@@ -517,7 +517,7 @@ struct RotationChecklistSheet: View {
         let keys = counted(variables.count, "key")
         VStack(spacing: 0) {
             SheetHero(project: project?.name ?? "", title: "Make New Keys",
-                      detail: "\(checklist.person) could see \(keys) in \(project?.name ?? "the project") and keeps what they saw. Make new ones on each service and paste them in. Everyone in the project gets the new values.") {
+                      detail: "\(checklist.person) could see \(keys) in \(project?.name ?? "the project") and keeps what they saw. Make new ones and paste them in, and everyone in the project gets them.") {
                 SymbolTile(symbol: "key")
             }
             VStack(alignment: .leading, spacing: 14) {

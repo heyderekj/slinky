@@ -482,7 +482,6 @@ struct VariableRow: View {
                       subtitle: subtitle(value), peek: value.map(peek),
                       plainSymbol: known ? nil : (variable.isPlain ? "textformat" : "key.fill")) {
             if live { Chip(text: "live", style: .live) }
-            EnvNote(variable: variable, current: env)
         } action: {
             CopyButton { if let value { model.copy(value, label: variable.name) } }
                 .disabled(value == nil)
@@ -492,41 +491,23 @@ struct VariableRow: View {
 
     private func subtitle(_ value: String?) -> String {
         if value == nil { return "Not set for \(env.title)" }
-        if let service = IconResolver.shared.service(for: variable.iconSubject)?.name { return service }
-        return variable.provider ?? (variable.isPlain ? "Public setting" : "Secret")
+        let kind = IconResolver.shared.service(for: variable.iconSubject)?.name ?? variable.provider ?? (variable.isPlain ? "Public setting" : "Secret")
+        return [kind, whereMissing].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// Where it's missing, in words: "Only in Local", "Not in Preview". Nothing when it's set everywhere.
+    private var whereMissing: String? {
+        let set = AppEnvironment.allCases.filter { variable.value(in: $0) != nil }
+        let missing = AppEnvironment.allCases.filter { variable.value(in: $0) == nil }
+        if missing.isEmpty || set.isEmpty { return nil }
+        if set.count == 1 { return "Only in \(set[0].title)" }
+        return "Not in " + missing.map(\.title).formatted(.list(type: .or))
     }
 
     /// Public settings show their value (short); secrets only their peek.
     private func peek(_ value: String) -> String {
         guard variable.isPlain else { return Peek.of(value) }
         return value.count > 26 ? String(value.prefix(24)) + "…" : value
-    }
-}
-
-/// Where a variable is missing, in words: "Only in Local", "Not in Preview". Nothing when it's set everywhere, or
-/// when the row's second line already says it isn't set in the environment that's showing.
-struct EnvNote: View {
-    let variable: Variable
-    let current: AppEnvironment
-    @Environment(\.backgroundProminence) private var prominence
-
-    var body: some View {
-        if let text {
-            Text(text)
-                .font(.caption)
-                .foregroundStyle(prominence == .increased ? Color.onAccent : Color.secondary)
-                .lineLimit(1)
-                .fixedSize()
-        }
-    }
-
-    private var text: String? {
-        let set = AppEnvironment.allCases.filter { variable.value(in: $0) != nil }
-        let missing = AppEnvironment.allCases.filter { variable.value(in: $0) == nil }
-        if missing.isEmpty || set.isEmpty { return nil }
-        if set.count == 1 { return "Only in \(set[0].title)" }
-        let others = missing.filter { $0 != current }
-        return others.isEmpty ? nil : "Not in " + others.map(\.title).formatted(.list(type: .or))
     }
 }
 
@@ -660,12 +641,12 @@ struct VariableInspector: View {
                 }
 
                 Section("Note and link") {
-                    TextField("Note", text: $note, prompt: Text("Optional, like where to make a new one"), axis: .vertical)
+                    TextField("Note", text: $note, prompt: Text("Optional, like where to make a new one").foregroundStyle(Color.secondary), axis: .vertical)
                         .labelsHidden()
                         .lineLimit(1...4)
                         .onSubmit(saveDetails)
                     HStack(spacing: 6) {
-                        TextField("Link", text: $link, prompt: Text("Optional, like the dashboard page"))
+                        TextField("Link", text: $link, prompt: Text("Optional, like the dashboard page").foregroundStyle(Color.secondary))
                             .labelsHidden()
                             .onSubmit(saveDetails)
                         if let url = ItemActions.url(variable.link) {

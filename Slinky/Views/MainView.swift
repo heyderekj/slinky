@@ -213,7 +213,10 @@ struct SidebarView: View {
                     }
                 }
         }
-        .badge(missing > 0 ? Text("\(missing) missing").foregroundStyle(Color.attention) : Text("\(project.variables.count)"))
+        // Amber on its own; the system's color on the selected row, where amber on the cyan is hard to read.
+        .badge(missing == 0 ? Text("\(project.variables.count)")
+               : model.selection == .project(project.id) ? Text("\(missing) missing")
+               : Text("\(missing) missing").foregroundStyle(Color.attention))
         .tag(SidebarItem.project(project.id))
         .listRowBackground(dropTarget == project.id ? RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(0.18)) : nil)
         .help(missing > 0 ? "\(project.name) is missing \(counted(missing, "variable"))" : "Drop a .env file or the project folder here to update it")
