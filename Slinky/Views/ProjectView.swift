@@ -641,12 +641,12 @@ struct VariableInspector: View {
                 }
 
                 Section("Note and link") {
-                    TextField("Note", text: $note, prompt: Text("Optional, like where to make a new one").foregroundStyle(Color.secondary), axis: .vertical)
+                    TextField("Note", text: $note, prompt: Text("Optional, like where to make a new one"), axis: .vertical)
                         .labelsHidden()
                         .lineLimit(1...4)
                         .onSubmit(saveDetails)
                     HStack(spacing: 6) {
-                        TextField("Link", text: $link, prompt: Text("Optional, like the dashboard page").foregroundStyle(Color.secondary))
+                        TextField("Link", text: $link, prompt: Text("Optional, like the dashboard page"))
                             .labelsHidden()
                             .onSubmit(saveDetails)
                         if let url = ItemActions.url(variable.link) {
