@@ -56,6 +56,8 @@ struct HandoffSheet: View {
 
     /// As tall as the list needs. The sheet stops at `maxHeight`, a size that fits a small MacBook; longer lists scroll.
     private static let maxHeight: CGFloat = 680
+    /// How much of a long list's bottom edge fades out.
+    private static let fade: CGFloat = 28
     private func idealHeight(_ groups: [HandoffGroup], outside: Int) -> CGFloat {
         let rows = groups.reduce(CGFloat(0)) { h, g in
             h + CGFloat(g.toReplace.count) * 49 + (g.settings.isEmpty ? 0 : 50) + (g.entries.isEmpty ? 38 : 0)
@@ -141,13 +143,15 @@ struct HandoffSheet: View {
                 }
             }
             .padding(1)   // the cards' hairline edge
+            // Room to scroll the last row clear of the fade below.
+            .padding(.bottom, fits ? 0 : Self.fade)
         }
         .scrollBounceBehavior(.basedOnSize)
         // A longer list fades out above the buttons instead of stopping mid-row.
         .mask {
             VStack(spacing: 0) {
                 Color.black
-                LinearGradient(colors: [.black, .black.opacity(fits ? 1 : 0)], startPoint: .top, endPoint: .bottom).frame(height: 28)
+                LinearGradient(colors: [.black, .black.opacity(fits ? 1 : 0)], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
             }
         }
         .frame(maxHeight: .infinity)
