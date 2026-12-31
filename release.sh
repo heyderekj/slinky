@@ -2,7 +2,7 @@
 # release.sh — build and package a Slinky release (same shape as Dinky's).
 #
 # Usage:
-#   ./release.sh 1.0.0             # bump, test, build Release, make dist/Slinky-1.0.0.dmg + .zip, update the cask
+#   ./release.sh 1.0.0             # bump, test, build Release, make dist/Slinky-1.0.0.dmg + .zip + .zip.sig, update the cask
 #   ./release.sh 1.0.0 --publish   # also commit, tag, push and create the GitHub release (needs a remote + gh)
 #
 # Slinky is signed with the free Apple Development identity and isn't notarized (no paid account yet),
@@ -29,6 +29,9 @@ if [ -n "$(git status --porcelain)" ]; then
   git status -sb
   exit 1
 fi
+
+# Without the update key, installed copies would refuse this release.
+swift -suppress-warnings scripts/update-key.swift check
 
 APP="build/release/Build/Products/Release/Slinky.app"
 mkdir -p dist
@@ -71,6 +74,8 @@ scripts/make-dmg.sh "$VERSION" "$APP"
 echo "→ dist/Slinky-$VERSION.zip"
 rm -f "dist/Slinky-$VERSION.zip"
 ditto -c -k --sequesterRsrc --keepParent "$APP" "dist/Slinky-$VERSION.zip"
+# The in-app updater only installs a zip with this signature. macOS asks before the key is used.
+swift -suppress-warnings scripts/update-key.swift sign "dist/Slinky-$VERSION.zip"
 
 # The oldest macOS this build runs on, from the app's own Info.plist. The cask, the site and the agent files
 # follow it, so they never promise a Mac the release can't open.
@@ -115,6 +120,6 @@ git add Slinky.xcodeproj/project.pbxproj Casks/slinky.rb site/src/release.json s
 git commit -m "Release v$VERSION"
 git tag "v$VERSION"
 git push && git push --tags
-gh release create "v$VERSION" "dist/Slinky-$VERSION.dmg" "dist/Slinky-$VERSION.zip" \
+gh release create "v$VERSION" "dist/Slinky-$VERSION.dmg" "dist/Slinky-$VERSION.zip" "dist/Slinky-$VERSION.zip.sig" \
   --title "Slinky $VERSION" --notes "$(git log --pretty='- %s' "$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || git rev-list --max-parents=0 HEAD)"..HEAD^)"
 echo "✓ Published v$VERSION"

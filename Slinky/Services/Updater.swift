@@ -1,12 +1,14 @@
 import AppKit
 import Security
+import SlinkyCoreVault
 
 /// Update checks and in-place installs, like Dinky's: asks GitHub for the latest release (once a day,
 /// or when you choose Check for Updates…), and installs it over this copy so there's no second
 /// Open Anyway. The only thing sent is the request itself. No data about you or your vault.
 ///
-/// Slinky holds secrets, so one step Dinky doesn't need: before installing, the downloaded app must be
-/// signed by Testament Made's team as com.slinky.app. Anything else is refused.
+/// Before installing, the download must be signed with Slinky's update key (`UpdateSignature`), and hold an
+/// intact com.slinky.app at the version the release promised. Anything else is refused. The key doesn't depend
+/// on the Apple team that signs the app, so that team can change.
 @MainActor
 @Observable
 final class Updater {
@@ -17,13 +19,15 @@ final class Updater {
 
     private(set) var availableVersion: String?
     private(set) var releaseURL: URL?
+    /// The zip. Set only when its signature is in the release too.
     private(set) var downloadURL: URL?
+    private var signatureURL: URL?
     private(set) var isChecking = false
     private(set) var installState: InstallState = .idle
 
     private let apiURL = URL(string: "https://api.github.com/repos/heyderekj/slinky/releases/latest")!
-    /// Only an app signed by this team, with this identifier, may replace Slinky.
-    private let requirement = #"identifier "com.slinky.app" and anchor apple generic and certificate leaf[subject.OU] = "B3U6BXA8KP""#
+    /// The app inside the zip must be Slinky. The update key, not this, proves who made it.
+    private let requirement = #"identifier "com.slinky.app""#
 
     private struct Release: Decodable {
         let tag_name: String
@@ -100,14 +104,17 @@ final class Updater {
         }
         availableVersion = remote
         releaseURL = URL(string: release.html_url)
-        downloadURL = release.assets.first { $0.name.lowercased().hasSuffix(".zip") }.flatMap { URL(string: $0.browser_download_url) }
+        let zip = release.assets.first { $0.name.lowercased().hasSuffix(".zip") }
+        let signature = zip.flatMap { zip in release.assets.first { $0.name == zip.name + ".sig" } }
+        signatureURL = signature.flatMap { URL(string: $0.browser_download_url) }
+        downloadURL = signatureURL == nil ? nil : zip.flatMap { URL(string: $0.browser_download_url) }
         return .updateAvailable
     }
 
-    /// Downloads the zip, unpacks it, checks the signature, then swaps the app after Slinky quits.
+    /// Downloads the zip, checks its signature, unpacks and checks the app, then swaps the app after Slinky quits.
     func install() async {
         guard installState != .downloading, installState != .installing else { return }
-        guard let downloadURL else {
+        guard let downloadURL, let signatureURL, let version = availableVersion else {
             installState = .failed("This release doesn't have a download yet. Try again in a minute.")
             return
         }
@@ -116,15 +123,17 @@ final class Updater {
         let work = fm.temporaryDirectory.appendingPathComponent("slinky-update-\(UUID().uuidString)")
         do {
             try fm.createDirectory(at: work, withIntermediateDirectories: true)
+            let (signature, _) = try await URLSession.shared.data(from: signatureURL)
             let (downloaded, _) = try await URLSession.shared.download(from: downloadURL)
             let zip = work.appendingPathComponent("Slinky.zip")
             try fm.moveItem(at: downloaded, to: zip)
+            guard UpdateSignature.isValid(signature, for: try Data(contentsOf: zip)) else { throw UpdateError.untrusted }
 
             installState = .installing
             try await Self.run("/usr/bin/ditto", ["-xk", zip.path, work.appendingPathComponent("unpacked").path])
             let staged = work.appendingPathComponent("unpacked/Slinky.app")
             guard fm.fileExists(atPath: staged.path) else { throw UpdateError.missingApp }
-            guard isTrusted(staged) else { throw UpdateError.untrusted }
+            guard isSlinky(staged, version: version) else { throw UpdateError.untrusted }
             guard runsHere(staged) else { throw UpdateError.wrongMac }
 
             try replaceAfterQuit(staged: staged, destination: Bundle.main.bundleURL, cleanup: work)
@@ -141,7 +150,6 @@ final class Updater {
         }
     }
 
-    /// Valid signature, our team, our identifier.
     /// Slinky is Apple silicon only from 1.0.1. Never install a build this Mac can't open.
     private func runsHere(_ app: URL) -> Bool {
         guard let archs = Bundle(url: app)?.executableArchitectures?.map(\.intValue) else { return false }
@@ -152,7 +160,11 @@ final class Updater {
         #endif
     }
 
-    private func isTrusted(_ app: URL) -> Bool {
+    /// Intact, our identifier, and the promised version, so an old signed release can't pose as a newer one.
+    private func isSlinky(_ app: URL, version: String) -> Bool {
+        guard let data = try? Data(contentsOf: app.appendingPathComponent("Contents/Info.plist")),
+              let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              info["CFBundleShortVersionString"] as? String == version else { return false }
         var code: SecStaticCode?
         var req: SecRequirement?
         guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code,
