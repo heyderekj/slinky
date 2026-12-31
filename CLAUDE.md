@@ -30,6 +30,8 @@
 - Free Apple Development identity, SHA-1 `1C79F5AFAA48ECA90E05A0A01B15E715BF1BBDEB`, **Team ID `B3U6BXA8KP`** (the `QHT464P5ZY` in the certificate name is a personal ID, not the team).
 - Manual signing, hardened runtime, no restricted entitlements, no `get-task-allow` in Release.
 - See `docs/spike-results.md` for why this works without a paid account.
+- Updates: the in-app updater only installs a zip signed with Slinky's update key (`SlinkyCoreVault/UpdateSignature.swift`). `release.sh` signs it and uploads the `.zip.sig`; a release made without it can't be installed in-app. The private key is in Derek's login keychain. Never replace it: installed copies would refuse every later update. `scripts/update-key.swift` has `backup` and `restore`.
+- Slinky 2.1.0 and earlier only accept an app signed by team `B3U6BXA8KP`. Keep signing with it until a release with the update key has been out long enough for people to move to it, then change teams. Check the keychain items and saved permissions survive the change first.
 
 ## Layout
 - `Slinky/` — app (SwiftUI, Swift 6, MainActor by default). The Xcode project uses folder-synchronized groups: add files to the folder, never edit the project for them.

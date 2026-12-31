@@ -18,6 +18,6 @@ open build/dd/Build/Products/Debug/Slinky.app
 
 
 ## Release
-- `./release.sh 1.0.0` runs core tests, builds Release (Apple Development signing, hardened runtime, no entitlements), and writes `dist/Slinky-1.0.0.dmg` and `.zip`, then updates `Casks/slinky.rb`. Nothing is pushed.
+- `./release.sh 1.0.0` runs core tests, builds Release (Apple Development signing, hardened runtime, no entitlements), and writes `dist/Slinky-1.0.0.dmg`, `.zip` and `.zip.sig` (signed with the update key; macOS asks first), then updates `Casks/slinky.rb`. Nothing is pushed.
 - `./release.sh 1.0.0 --publish` also commits, tags, pushes and creates the GitHub release. Needs a remote and `gh`. Only with Derek's go-ahead.
 - Check a build: `codesign -dvv build/release/Build/Products/Release/Slinky.app` should show TeamIdentifier B3U6BXA8KP and `flags=0x10000(runtime)`; `codesign -d --entitlements -` should print none.
